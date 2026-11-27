@@ -1,0 +1,76 @@
+name: Build GoNuts MCPE Toolbox APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Set up Android NDK
+      uses: nttld/setup-ndk@v1
+      with:
+        ndk-version: r25c
+
+    - name: Compile Native C++ Engine (libgonuts.so)
+      run: |
+        cd jni
+        $ANDROID_NDK_HOME/ndk-build
+        cd ..
+        mkdir -p build/libs/armeabi-v7a build/libs/arm64-v8a
+        cp libs/armeabi-v7a/libgonuts.so build/libs/armeabi-v7a/
+        cp libs/arm64-v8a/libgonuts.so build/libs/arm64-v8a/
+
+    - name: Compile Java Mod Menu into classes7.dex
+      run: |
+        mkdir -p build/classes
+        ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar
+        javac -cp $ANDROID_JAR -d build/classes java/net/gonuts/overlay/*.java
+        
+        # Convert to DEX using d8
+        $ANDROID_HOME/build-tools/34.0.0/d8 build/classes/net/gonuts/overlay/*.class --output build/dex/
+        mv build/dex/classes.dex build/classes7.dex
+
+    - name: Package GoNuts Injector & Modules
+      run: |
+        mkdir -p release
+        cp build/classes7.dex release/
+        cp build/libs/armeabi-v7a/libgonuts.so release/libgonuts-armeabi-v7a.so
+        cp build/libs/arm64-v8a/libgonuts.so release/libgonuts-arm64-v8a.so
+        cp patcher/patch_apk.py release/
+        cd release
+        zip -r GoNuts-MCPE-Modules.zip *
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v1.0.0
+        name: "GoNuts MCPE Toolbox v1.0.0"
+        body: |
+          ### GoNuts Bedrock Edition - In-Game Mod Menu & Native Hooks
+          - **Floating Overlay Menu**: `classes7.dex`
+          - **Native C++ Hooks**: `libgonuts.so` (armeabi-v7a & arm64-v8a)
+          - **Features**: Flight, KillAura (5.0m reach), Speed (2.0x), NoFall, Fullbright, ESP.
+          - **Auto Patcher**: `patch_apk.py`
+        files: |
+          release/GoNuts-MCPE-Modules.zip
+          release/classes7.dex
+          release/libgonuts-armeabi-v7a.so
+          release/libgonuts-arm64-v8a.so
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
