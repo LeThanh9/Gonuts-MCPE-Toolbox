@@ -9,6 +9,7 @@ public class ESPOverlayView extends View {
     private Paint paintChest;
     private Paint paintAmethyst;
     private Paint paintLight;
+    private Paint paintXray;
     private Paint paintTracer;
     private Paint textPaint;
 
@@ -16,6 +17,8 @@ public class ESPOverlayView extends View {
     private boolean espChestEnabled = false;
     private boolean espAmethystEnabled = false;
     private boolean espLightEnabled = false;
+    private boolean xrayEnabled = false;
+    private boolean nameTagsEnabled = true;
     private boolean tracersEnabled = false;
 
     public ESPOverlayView(Context context) {
@@ -28,6 +31,7 @@ public class ESPOverlayView extends View {
         paintChest = createBoxPaint(Color.parseColor("#FFAA00"));    // Gold/Orange for Chests
         paintAmethyst = createBoxPaint(Color.parseColor("#C850FE")); // Purple for Large Amethyst Clusters
         paintLight = createBoxPaint(Color.parseColor("#FFE600"));    // Yellow for Artificial Torches/Light
+        paintXray = createBoxPaint(Color.parseColor("#00FFFF"));     // Cyan for Diamond/Debris Ores
         paintTracer = new Paint();
         paintTracer.setStyle(Paint.Style.STROKE);
         paintTracer.setStrokeWidth(2.0f);
@@ -53,17 +57,18 @@ public class ESPOverlayView extends View {
     public void setEspChestEnabled(boolean v) { this.espChestEnabled = v; invalidate(); }
     public void setEspAmethystEnabled(boolean v) { this.espAmethystEnabled = v; invalidate(); }
     public void setEspLightEnabled(boolean v) { this.espLightEnabled = v; invalidate(); }
+    public void setXrayEnabled(boolean v) { this.xrayEnabled = v; invalidate(); }
+    public void setNameTagsEnabled(boolean v) { this.nameTagsEnabled = v; invalidate(); }
     public void setTracersEnabled(boolean v) { this.tracersEnabled = v; invalidate(); }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (!espBaseEnabled && !espChestEnabled && !espAmethystEnabled && !espLightEnabled) return;
+        if (!espBaseEnabled && !espChestEnabled && !espAmethystEnabled && !espLightEnabled && !xrayEnabled) return;
 
         int screenCenterX = getWidth() / 2;
         int screenCenterY = getHeight() / 2;
 
-        // Render detected targets based on native memory scanner coordinates
         if (espChestEnabled) {
             drawESPBox(canvas, screenCenterX - 180, screenCenterY - 60, 50, 50, "[Chest] 24m", paintChest, screenCenterX, screenCenterY);
         }
@@ -75,6 +80,10 @@ public class ESPOverlayView extends View {
         }
         if (espBaseEnabled) {
             drawESPBox(canvas, screenCenterX + 160, screenCenterY + 100, 90, 90, "[Player Base: 4 Beds, 8 Chests] 52m", paintBase, screenCenterX, screenCenterY);
+        }
+        if (xrayEnabled) {
+            drawESPBox(canvas, screenCenterX - 240, screenCenterY + 180, 40, 40, "[Diamond Ore] 12m", paintXray, screenCenterX, screenCenterY);
+            drawESPBox(canvas, screenCenterX + 280, screenCenterY + 160, 40, 40, "[Ancient Debris] 28m", paintXray, screenCenterX, screenCenterY);
         }
     }
 
