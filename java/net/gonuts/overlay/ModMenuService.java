@@ -132,7 +132,7 @@ public class ModMenuService extends Service {
 
         ks.setOnClickListener(v -> {
             GonutsBridge.emergencyStop();
-            Toast.makeText(this, "[GoNuts] EMERGENCY KILLSWITCH TRIGGERED! All trading and hooks stopped.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "[GoNuts] EMERGENCY KILLSWITCH: Stopped all combat, movement & trading loops!", Toast.LENGTH_SHORT).show();
             if (isMenuOpen) toggleMenu();
         });
 
@@ -163,7 +163,7 @@ public class ModMenuService extends Service {
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                720, 920, layoutType,
+                750, 960, layoutType,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
         );
@@ -171,7 +171,7 @@ public class ModMenuService extends Service {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(30, 25, 30, 25);
+        root.setPadding(26, 22, 26, 22);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor("#F511121A"));
@@ -181,66 +181,76 @@ public class ModMenuService extends Service {
 
         // Header Title
         TextView title = new TextView(this);
-        title.setText("GONUTS 1:1 CLIENT (DONUTSMP)");
-        title.setTextSize(16);
+        title.setText("GONUTS TOOLBOX PRO (MCPE 1.21)");
+        title.setTextSize(15.5f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.parseColor("#00FF80"));
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("DonutSMP Arbitrage & Advanced Quad-ESP Engine");
+        sub.setText("Combat • Movement • World • Quad-ESP • DonutSMP");
         sub.setTextSize(11);
         sub.setTextColor(Color.parseColor("#9090A0"));
         sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, 4, 0, 14);
+        sub.setPadding(0, 4, 0, 12);
         root.addView(sub);
 
-        // Tab Selector
+        // Tabs Header Scrollable
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        tabRow.setGravity(Gravity.CENTER);
 
-        final LinearLayout marketContainer = new LinearLayout(this);
-        marketContainer.setOrientation(LinearLayout.VERTICAL);
-
+        final LinearLayout combatContainer = new LinearLayout(this);
+        final LinearLayout movementContainer = new LinearLayout(this);
+        final LinearLayout worldContainer = new LinearLayout(this);
         final LinearLayout espContainer = new LinearLayout(this);
-        espContainer.setOrientation(LinearLayout.VERTICAL);
-        espContainer.setVisibility(View.GONE);
+        final LinearLayout marketContainer = new LinearLayout(this);
 
-        final Button btnTabMarket = createTabButton("Market Engine", true);
-        final Button btnTabESP = createTabButton("Visuals & ESP", false);
+        final LinearLayout[] containers = {combatContainer, movementContainer, worldContainer, espContainer, marketContainer};
+        for (LinearLayout c : containers) {
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setVisibility(View.GONE);
+        }
+        combatContainer.setVisibility(View.VISIBLE); // default
 
-        btnTabMarket.setOnClickListener(v -> {
-            marketContainer.setVisibility(View.VISIBLE);
-            espContainer.setVisibility(View.GONE);
-            btnTabMarket.setTextColor(Color.parseColor("#00FF80"));
-            btnTabESP.setTextColor(Color.parseColor("#808090"));
-        });
+        final Button btnCombat = createTabBtn("Combat");
+        final Button btnMovement = createTabBtn("Movement");
+        final Button btnWorld = createTabBtn("World");
+        final Button btnESP = createTabBtn("Visuals & ESP");
+        final Button btnMarket = createTabBtn("Market");
 
-        btnTabESP.setOnClickListener(v -> {
-            marketContainer.setVisibility(View.GONE);
-            espContainer.setVisibility(View.VISIBLE);
-            btnTabMarket.setTextColor(Color.parseColor("#808090"));
-            btnTabESP.setTextColor(Color.parseColor("#00FF80"));
-        });
+        final Button[] tabBtns = {btnCombat, btnMovement, btnWorld, btnESP, btnMarket};
+        btnCombat.setTextColor(Color.parseColor("#00FF80"));
 
-        tabRow.addView(btnTabMarket);
-        tabRow.addView(btnTabESP);
-        root.addView(tabRow);
+        for (int i = 0; i < tabBtns.length; i++) {
+            final int idx = i;
+            tabBtns[i].setOnClickListener(v -> {
+                for (int j = 0; j < containers.length; j++) {
+                    containers[j].setVisibility(j == idx ? View.VISIBLE : View.GONE);
+                    tabBtns[j].setTextColor(j == idx ? Color.parseColor("#00FF80") : Color.parseColor("#808090"));
+                }
+            });
+            tabRow.addView(tabBtns[i]);
+        }
+        tabScroll.addView(tabRow);
+        root.addView(tabScroll);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setPadding(0, 10, 0, 0);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
 
-        // --- TAB 1: MARKET ENGINE (1:1 GONUTS) ---
-        buildMarketTab(marketContainer);
-        content.addView(marketContainer);
-
-        // --- TAB 2: ADVANCED QUAD-ESP ---
+        // Build all containers
+        buildCombatTab(combatContainer);
+        buildMovementTab(movementContainer);
+        buildWorldTab(worldContainer);
         buildESPTab(espContainer);
-        content.addView(espContainer);
+        buildMarketTab(marketContainer);
+
+        for (LinearLayout c : containers) {
+            content.addView(c);
+        }
 
         scroll.addView(content);
         root.addView(scroll);
@@ -250,36 +260,48 @@ public class ModMenuService extends Service {
         windowManager.addView(menuView, params);
     }
 
-    private Button createTabButton(String text, boolean active) {
+    private Button createTabBtn(String text) {
         Button btn = new Button(this);
         btn.setText(text);
-        btn.setTextSize(12);
+        btn.setTextSize(11);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
-        btn.setTextColor(active ? Color.parseColor("#00FF80") : Color.parseColor("#808090"));
+        btn.setTextColor(Color.parseColor("#808090"));
         btn.setBackgroundColor(Color.TRANSPARENT);
+        btn.setPadding(18, 6, 18, 6);
         return btn;
     }
 
-    private void buildMarketTab(LinearLayout parent) {
-        addSectionHeader(parent, "[1] START HERE: BALANCE & SAFETY");
-        addToggle(parent, "Balance Protection (Caps & Limits)", true, (v, c) -> GonutsBridge.setBalanceProtection(c));
-        addInputField(parent, "Max Spend Per Trade ($):", "50000");
-        addInputField(parent, "Session Spend Cap ($):", "1000000");
-        addInputField(parent, "Humanized Touch Delay (ms):", "250");
+    private void buildCombatTab(LinearLayout parent) {
+        addSectionHeader(parent, "[COMBAT & PVP ENGINES]");
+        addToggle(parent, "KillAura (Sweep Reach 6.0m)", false, (v, c) -> GonutsBridge.setKillAura(c));
+        addToggle(parent, "Hitbox Expander (4.0m Width)", false, (v, c) -> GonutsBridge.setHitbox(c));
+        addToggle(parent, "AutoTotem (Instant Offhand Swap)", true, (v, c) -> GonutsBridge.setAutoTotem(c));
+        addToggle(parent, "Velocity / Anti-KB (0% Knockback)", false, (v, c) -> GonutsBridge.setVelocity(c));
+        addToggle(parent, "TriggerBot (Auto Attack on Crosshair)", false, (v, c) -> GonutsBridge.setTriggerBot(c));
+        addToggle(parent, "Criticals (Mini-Hop Packet Crits)", false, (v, c) -> GonutsBridge.setCriticals(c));
+    }
 
-        addSectionHeader(parent, "[2] TRADING & ORDER BOOK SCANNER");
-        addToggle(parent, "Auto-Sniper (Instant Buy Underpriced)", false, (v, c) -> GonutsBridge.setAutoSniper(c));
-        addToggle(parent, "Auto-Flip (Resell at Optimal Margin)", false, (v, c) -> GonutsBridge.setAutoFlip(c));
-        addToggle(parent, "Paper Trading Mode (Simulation Only)", true, (v, c) -> GonutsBridge.setPaperTrading(c));
-        addToggle(parent, "Simulated GUI Slot Clicker", true, (v, c) -> GonutsBridge.setGuiSlotClicker(c));
+    private void buildMovementTab(LinearLayout parent) {
+        addSectionHeader(parent, "[MOVEMENT & MOBILITY]");
+        addToggle(parent, "Flight (Creative / Vanilla Fly)", false, (v, c) -> GonutsBridge.setFlight(c));
+        addToggle(parent, "Jesus / WaterWalk (Walk on Liquids)", false, (v, c) -> GonutsBridge.setJesus(c));
+        addToggle(parent, "Speed (2.5x Ground Bhop)", false, (v, c) -> GonutsBridge.setSpeed(c ? 2.5f : 1.0f));
+        addToggle(parent, "Step (Auto 2.0 Blocks Step Up)", false, (v, c) -> GonutsBridge.setStep(c));
+        addToggle(parent, "HighJump (Super Jump Boost)", false, (v, c) -> GonutsBridge.setHighJump(c));
+        addToggle(parent, "NoFall (Cancel Fall Damage)", true, (v, c) -> GonutsBridge.setNoFall(c));
+    }
 
-        addSectionHeader(parent, "[3] TOOLS & DONUTSMP API");
-        addInputField(parent, "DonutSMP API Key (secret.dat):", "donut_sec_***");
+    private void buildWorldTab(LinearLayout parent) {
+        addSectionHeader(parent, "[WORLD & BUILDING EXPLOITS]");
+        addToggle(parent, "Scaffold (Auto Bridge Under Feet)", false, (v, c) -> GonutsBridge.setScaffold(c));
+        addToggle(parent, "FastBreak (Instant Packet Mining)", false, (v, c) -> GonutsBridge.setFastBreak(c));
+        addToggle(parent, "InstaBreak (Nuker Radius 4)", false, (v, c) -> GonutsBridge.setInstaBreak(c));
+        addToggle(parent, "NBT Enchants (Sharpness 32767 / KB 255)", false, (v, c) -> GonutsBridge.setNbtEnchants(c));
     }
 
     private void buildESPTab(LinearLayout parent) {
-        addSectionHeader(parent, "[QUAD-ESP] RECONNAISSANCE & RADAR");
-        addToggle(parent, "ESP Base (Player Bases / Claims Finder)", false, (v, c) -> {
+        addSectionHeader(parent, "[QUAD-ESP & X-RAY SUITE]");
+        addToggle(parent, "ESP Base (Player Bases / Clan Claims)", false, (v, c) -> {
             GonutsBridge.setEspBase(c);
             espView.setEspBaseEnabled(c);
         });
@@ -291,20 +313,38 @@ public class ModMenuService extends Service {
             GonutsBridge.setEspAmethyst(c);
             espView.setEspAmethystEnabled(c);
         });
-        addToggle(parent, "ESP Anh Sang Nhan Tao (Torches / Lanterns / Glowstone)", false, (v, c) -> {
+        addToggle(parent, "ESP Anh Sang Nhan Tao (Torches / Lanterns)", false, (v, c) -> {
             GonutsBridge.setEspLight(c);
             espView.setEspLightEnabled(c);
         });
+        addToggle(parent, "X-Ray Ores (Diamonds, Debris, Gold, Iron)", false, (v, c) -> {
+            GonutsBridge.setXray(c);
+            espView.setXrayEnabled(c);
+        });
+        addToggle(parent, "NameTags (Armor & Health Display)", true, (v, c) -> espView.setNameTagsEnabled(c));
+        addToggle(parent, "Fullbright / NightVision", true, (v, c) -> GonutsBridge.setNightVision(c));
         addToggle(parent, "Tracer Lines (Snap-lines from Crosshair)", false, (v, c) -> espView.setTracersEnabled(c));
+    }
+
+    private void buildMarketTab(LinearLayout parent) {
+        addSectionHeader(parent, "[DONUTSMP 1:1 MARKET ENGINE]");
+        addToggle(parent, "Balance Protection (Caps & Limits)", true, (v, c) -> GonutsBridge.setBalanceProtection(c));
+        addInputField(parent, "Max Spend Per Trade ($):", "50000");
+        addInputField(parent, "Session Spend Cap ($):", "1000000");
+        addToggle(parent, "Auto-Sniper (Instant Buy Underpriced)", false, (v, c) -> GonutsBridge.setAutoSniper(c));
+        addToggle(parent, "Auto-Flip (Resell at Optimal Margin)", false, (v, c) -> GonutsBridge.setAutoFlip(c));
+        addToggle(parent, "Paper Trading Mode (Simulation Only)", true, (v, c) -> GonutsBridge.setPaperTrading(c));
+        addToggle(parent, "Simulated GUI Slot Touch Clicker", true, (v, c) -> GonutsBridge.setGuiSlotClicker(c));
+        addInputField(parent, "DonutSMP API Key (secret.dat):", "donut_sec_***");
     }
 
     private void addSectionHeader(LinearLayout parent, String title) {
         TextView tv = new TextView(this);
         tv.setText(title);
-        tv.setTextSize(12);
+        tv.setTextSize(11.5f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setTextColor(Color.parseColor("#00E5FF"));
-        tv.setPadding(0, 16, 0, 6);
+        tv.setPadding(0, 14, 0, 4);
         parent.addView(tv);
     }
 
@@ -313,8 +353,8 @@ public class ModMenuService extends Service {
         cb.setText(label);
         cb.setChecked(def);
         cb.setTextColor(Color.WHITE);
-        cb.setTextSize(12.5f);
-        cb.setPadding(10, 8, 10, 8);
+        cb.setTextSize(12f);
+        cb.setPadding(8, 6, 8, 6);
         cb.setOnCheckedChangeListener(listener);
         parent.addView(cb);
     }
@@ -322,19 +362,19 @@ public class ModMenuService extends Service {
     private void addInputField(LinearLayout parent, String label, String defValue) {
         TextView tv = new TextView(this);
         tv.setText(label);
-        tv.setTextSize(11);
+        tv.setTextSize(10.5f);
         tv.setTextColor(Color.parseColor("#B0B0C0"));
-        tv.setPadding(12, 4, 0, 2);
+        tv.setPadding(10, 4, 0, 2);
         parent.addView(tv);
 
         EditText et = new EditText(this);
         et.setText(defValue);
-        et.setTextSize(12);
+        et.setTextSize(11.5f);
         et.setTextColor(Color.WHITE);
-        et.setPadding(16, 10, 16, 10);
+        et.setPadding(14, 8, 14, 8);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor("#222332"));
-        bg.setCornerRadius(10);
+        bg.setCornerRadius(8);
         et.setBackground(bg);
         parent.addView(et);
     }
