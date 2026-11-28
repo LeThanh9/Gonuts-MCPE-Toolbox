@@ -21,9 +21,9 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Download Patched APK from Release v1.3.0
+    - name: Download Fixed Input APK from Release v1.3.0
       run: |
-        curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.3.0/Minecraft_1.21.132_Gooba_Prestige_Toolbox_Patched.apk" -o input.apk
+        curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.3.0/Minecraft_1.21.132_Prestige_Toolbox_Fixed_Input.apk" -o input.apk
         ls -lh input.apk
 
     - name: Zipalign and Sign APK with apksigner (v1, v2, v3)
@@ -36,14 +36,14 @@ jobs:
         
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
         
-        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk aligned.apk
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21.132_Toolbox_100Percent_Working.apk aligned.apk
         
-        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk
+        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21.132_Toolbox_100Percent_Working.apk
 
     - name: Upload Signed APK to Release v1.3.0
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v1.3.0
-        files: Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk
+        files: Minecraft_1.21.132_Toolbox_100Percent_Working.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
