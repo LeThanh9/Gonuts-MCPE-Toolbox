@@ -1,4 +1,4 @@
-name: Official Android v1 v2 v3 Signer
+name: Official 64-bit ARM64 Minecraft Toolbox Builder
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  sign:
-    name: Zipalign and Sign APK with Scheme v1 v2 v3
+  build-arm64:
+    name: Build Native 64-bit arm64-v8a Toolbox APK
     runs-on: ubuntu-latest
 
     steps:
@@ -21,29 +21,66 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Download Fixed Input APK from Release v1.3.0
+    - name: Download 64-bit arm64-v8a Base Minecraft APK
       run: |
-        curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.3.0/Minecraft_1.21.132_Prestige_Toolbox_Fixed_Input.apk" -o input.apk
-        ls -lh input.apk
+        echo "[*] Downloading 64-bit ARM64 Minecraft 1.21 base..."
+        curl -sL "https://archive.org/download/base_20260516/base.apk" -o base_arm64.apk
+        ls -lh base_arm64.apk
 
-    - name: Zipalign and Sign APK with apksigner (v1, v2, v3)
+    - name: Download Prestige & Gooba Modules
+      run: |
+        curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.1.0/GoNuts-Bedrock-1.21-Patched-Modules.zip" -o modules.zip
+        unzip modules.zip -d modules/
+        ls -la modules/
+
+    - name: Patch 64-bit APK (Inject classes7.dex and 64-bit libgonuts.so)
+      run: |
+        python3 - << 'EOF'
+        import zipfile
+        import os
+
+        base_apk = "base_arm64.apk"
+        patched_apk = "patched_arm64.apk"
+        dex_path = "modules/classes7.dex"
+        so_64_path = "modules/libgonuts-arm64-v8a.so"
+
+        print(f"[*] Patching {base_apk} into {patched_apk}...")
+        with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(patched_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename.startswith("META-INF/"):
+                    continue
+                zout.writestr(item, zin.read(item.filename))
+
+            if os.path.exists(dex_path):
+                zout.write(dex_path, "classes7.dex")
+                print("[+] Injected classes7.dex")
+
+            if os.path.exists(so_64_path):
+                zout.write(so_64_path, "lib/arm64-v8a/libgonuts.so")
+                print("[+] Injected 64-bit lib/arm64-v8a/libgonuts.so")
+
+        print("[SUCCESS] Patched 64-bit APK ready.")
+        EOF
+        ls -lh patched_arm64.apk
+
+    - name: Zipalign and Sign with apksigner (v1, v2, v3)
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
         echo "Using Android Build Tools: $BUILD_TOOLS"
         
-        $BUILD_TOOLS/zipalign -p -f 4 input.apk aligned.apk
-        ls -lh aligned.apk
+        $BUILD_TOOLS/zipalign -p -f 4 patched_arm64.apk aligned_arm64.apk
+        ls -lh aligned_arm64.apk
         
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
         
-        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21.132_Toolbox_100Percent_Working.apk aligned.apk
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk aligned_arm64.apk
         
-        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21.132_Toolbox_100Percent_Working.apk
+        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk
 
-    - name: Upload Signed APK to Release v1.3.0
+    - name: Upload Signed 64-bit APK to Release v1.3.0
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v1.3.0
-        files: Minecraft_1.21.132_Toolbox_100Percent_Working.apk
+        files: Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
