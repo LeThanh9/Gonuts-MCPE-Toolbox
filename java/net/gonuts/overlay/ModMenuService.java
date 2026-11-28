@@ -62,7 +62,7 @@ public class ModMenuService extends Service {
         params.y = 150;
 
         Button btn = new Button(this);
-        btn.setText("GN");
+        btn.setText("P+");
         btn.setTextSize(14);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setTextColor(Color.WHITE);
@@ -70,7 +70,7 @@ public class ModMenuService extends Service {
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         bg.setColor(Color.parseColor("#E612131C"));
-        bg.setStroke(3, Color.parseColor("#00FF80"));
+        bg.setStroke(3, Color.parseColor("#8A2BE2")); // Purple Neon for Prestige Edition
         btn.setBackground(bg);
 
         btn.setOnTouchListener(new View.OnTouchListener() {
@@ -132,7 +132,7 @@ public class ModMenuService extends Service {
 
         ks.setOnClickListener(v -> {
             GonutsBridge.emergencyStop();
-            Toast.makeText(this, "[GoNuts] EMERGENCY KILLSWITCH: Stopped all combat, movement & trading loops!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "[Prestige] EMERGENCY STOP: All combat, mace, crystal & trading stopped!", Toast.LENGTH_SHORT).show();
             if (isMenuOpen) toggleMenu();
         });
 
@@ -163,7 +163,7 @@ public class ModMenuService extends Service {
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                750, 960, layoutType,
+                760, 980, layoutType,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
         );
@@ -174,63 +174,63 @@ public class ModMenuService extends Service {
         root.setPadding(26, 22, 26, 22);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F511121A"));
+        bg.setColor(Color.parseColor("#F50D0E15"));
         bg.setCornerRadius(28);
-        bg.setStroke(2, Color.parseColor("#3300FF80"));
+        bg.setStroke(2, Color.parseColor("#668A2BE2"));
         root.setBackground(bg);
 
         // Header Title
         TextView title = new TextView(this);
-        title.setText("GONUTS TOOLBOX PRO (MCPE 1.21)");
-        title.setTextSize(15.5f);
+        title.setText("PRESTIGE TOOLBOX (MCPE 1.21)");
+        title.setTextSize(16f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.parseColor("#00FF80"));
+        title.setTextColor(Color.parseColor("#BA68C8"));
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Combat • Movement • World • Quad-ESP • DonutSMP");
+        sub.setText("Crystal PvP • Auto Mace • 32k Enchants • Quad-ESP • Market");
         sub.setTextSize(11);
-        sub.setTextColor(Color.parseColor("#9090A0"));
+        sub.setTextColor(Color.parseColor("#9090A5"));
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, 4, 0, 12);
         root.addView(sub);
 
-        // Tabs Header Scrollable
+        // 6 Tabs Selector Scrollable
         HorizontalScrollView tabScroll = new HorizontalScrollView(this);
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        final LinearLayout combatContainer = new LinearLayout(this);
+        final LinearLayout crystalContainer = new LinearLayout(this);
+        final LinearLayout swordContainer = new LinearLayout(this);
+        final LinearLayout enchantContainer = new LinearLayout(this);
         final LinearLayout movementContainer = new LinearLayout(this);
-        final LinearLayout worldContainer = new LinearLayout(this);
-        final LinearLayout enchanterContainer = new LinearLayout(this);
         final LinearLayout espContainer = new LinearLayout(this);
         final LinearLayout marketContainer = new LinearLayout(this);
 
-        final LinearLayout[] containers = {combatContainer, movementContainer, worldContainer, enchanterContainer, espContainer, marketContainer};
+        final LinearLayout[] containers = {crystalContainer, swordContainer, enchantContainer, movementContainer, espContainer, marketContainer};
         for (LinearLayout c : containers) {
             c.setOrientation(LinearLayout.VERTICAL);
             c.setVisibility(View.GONE);
         }
-        combatContainer.setVisibility(View.VISIBLE); // default
+        crystalContainer.setVisibility(View.VISIBLE);
 
-        final Button btnCombat = createTabBtn("Combat");
+        final Button btnCrystal = createTabBtn("Crystal/Mace");
+        final Button btnSword = createTabBtn("Sword PvP");
+        final Button btnEnchant = createTabBtn("32k Enchants");
         final Button btnMovement = createTabBtn("Movement");
-        final Button btnWorld = createTabBtn("World");
-        final Button btnEnchanter = createTabBtn("32k Enchanter");
-        final Button btnESP = createTabBtn("Visuals & ESP");
-        final Button btnMarket = createTabBtn("Market");
+        final Button btnESP = createTabBtn("Visuals/ESP");
+        final Button btnMarket = createTabBtn("GoNuts Market");
 
-        final Button[] tabBtns = {btnCombat, btnMovement, btnWorld, btnEnchanter, btnESP, btnMarket};
-        btnCombat.setTextColor(Color.parseColor("#00FF80"));
+        final Button[] tabBtns = {btnCrystal, btnSword, btnEnchant, btnMovement, btnESP, btnMarket};
+        btnCrystal.setTextColor(Color.parseColor("#BA68C8"));
 
         for (int i = 0; i < tabBtns.length; i++) {
             final int idx = i;
             tabBtns[i].setOnClickListener(v -> {
                 for (int j = 0; j < containers.length; j++) {
                     containers[j].setVisibility(j == idx ? View.VISIBLE : View.GONE);
-                    tabBtns[j].setTextColor(j == idx ? Color.parseColor("#00FF80") : Color.parseColor("#808090"));
+                    tabBtns[j].setTextColor(j == idx ? Color.parseColor("#BA68C8") : Color.parseColor("#808090"));
                 }
             });
             tabRow.addView(tabBtns[i]);
@@ -243,12 +243,12 @@ public class ModMenuService extends Service {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
 
-        // Build all containers
-        buildCombatTab(combatContainer);
+        // Build 6 Containers
+        buildCrystalMaceTab(crystalContainer);
+        buildSwordCombatTab(swordContainer);
+        build32kEnchantTab(enchantContainer);
         buildMovementTab(movementContainer);
-        buildWorldTab(worldContainer);
-        buildEnchanterTab(enchanterContainer);
-        buildESPTab(espContainer);
+        buildVisualsTab(espContainer);
         buildMarketTab(marketContainer);
 
         for (LinearLayout c : containers) {
@@ -270,49 +270,80 @@ public class ModMenuService extends Service {
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setTextColor(Color.parseColor("#808090"));
         btn.setBackgroundColor(Color.TRANSPARENT);
-        btn.setPadding(18, 6, 18, 6);
+        btn.setPadding(16, 6, 16, 6);
         return btn;
     }
 
-    private void buildCombatTab(LinearLayout parent) {
-        addSectionHeader(parent, "[COMBAT & PVP ENGINES]");
-        addToggle(parent, "KillAura (Sweep Reach 6.0m)", false, (v, c) -> GonutsBridge.setKillAura(c));
-        addToggle(parent, "Hitbox Expander (4.0m Width)", false, (v, c) -> GonutsBridge.setHitbox(c));
-        addToggle(parent, "AutoTotem (Instant Offhand Swap)", true, (v, c) -> GonutsBridge.setAutoTotem(c));
-        addToggle(parent, "Velocity / Anti-KB (0% Knockback)", false, (v, c) -> GonutsBridge.setVelocity(c));
-        addToggle(parent, "TriggerBot (Auto Attack on Crosshair)", false, (v, c) -> GonutsBridge.setTriggerBot(c));
-        addToggle(parent, "Criticals (Mini-Hop Packet Crits)", false, (v, c) -> GonutsBridge.setCriticals(c));
+    // --- TAB 1: PRESTIGE CRYSTAL & MACE ---
+    private void buildCrystalMaceTab(LinearLayout parent) {
+        addSectionHeader(parent, "[CRYSTAL PVP MECHANICS]");
+        addToggle(parent, "AutoCrystal (Fast Place & Pop)", false, (v, c) -> GonutsBridge.setAutoCrystal(c));
+        addToggle(parent, "Auto Hit Crystal (Obsidian Double-Tap)", false, (v, c) -> GonutsBridge.setAutoHitCrystal(c));
+        addToggle(parent, "Anchor Macro (Safe Place & Explode)", false, (v, c) -> GonutsBridge.setAnchorMacro(c));
+        addToggle(parent, "AutoTotem Pro (Smart Danger Refill)", true, (v, c) -> GonutsBridge.setAutoTotem(c));
+
+        addSectionHeader(parent, "[1.21 MACE COMBOS & WIND CHARGE]");
+        addToggle(parent, "Auto Mace (Stun Slam & Breach Check)", false, (v, c) -> GonutsBridge.setAutoMace(c));
+        addToggle(parent, "Breach Swap (Auto Equip Breach Mace)", false, (v, c) -> GonutsBridge.setBreachSwap(c));
+        addToggle(parent, "Wind Charge Aura (Pearl Intercept)", false, (v, c) -> GonutsBridge.setWindChargeAura(c));
     }
 
+    // --- TAB 2: SWORD & GHOST PVP ---
+    private void buildSwordCombatTab(LinearLayout parent) {
+        addSectionHeader(parent, "[PRESTIGE SWORD SUITE]");
+        addToggle(parent, "Triggerbot (Zero-Delay Click on Crosshair)", false, (v, c) -> GonutsBridge.setTriggerBot(c));
+        addToggle(parent, "W-Tap / Sprint Reset (Max Knockback)", false, (v, c) -> GonutsBridge.setWTap(c));
+        addToggle(parent, "Auto Shield Breaker (Swap to Axe)", false, (v, c) -> GonutsBridge.setShieldBreaker(c));
+        addToggle(parent, "BackTrack / FakeLag (Hitbox Lag Extender)", false, (v, c) -> GonutsBridge.setBackTrack(c));
+        addToggle(parent, "Silent Aim / Aim Assist", false, (v, c) -> GonutsBridge.setSilentAim(c));
+        addToggle(parent, "Hitbox Expander (4.0m)", false, (v, c) -> GonutsBridge.setHitbox(c));
+        addToggle(parent, "KillAura (Blatant Sweep 6.0m)", false, (v, c) -> GonutsBridge.setKillAura(c));
+    }
+
+    // --- TAB 3: 32K ENCHANTS (GOD ITEMS) ---
+    private void build32kEnchantTab(LinearLayout parent) {
+        addSectionHeader(parent, "[32,767 OVER-LEVEL ENCHANTS]");
+        addActionButton(parent, "ENCHANT: God Sword 32k (Sharpness 32767, Looting 32767)", "#8A2BE2", v -> {
+            GonutsBridge.apply32kEnchant(1, 32767);
+            Toast.makeText(this, "[Prestige] Applied 32k God Sword Enchants!", Toast.LENGTH_SHORT).show();
+        });
+        addActionButton(parent, "ENCHANT: God Armor 32k (Protection 32767, Thorns 32767)", "#2E7D32", v -> {
+            GonutsBridge.apply32kEnchant(2, 32767);
+            Toast.makeText(this, "[Prestige] Applied 32k God Armor Enchants!", Toast.LENGTH_SHORT).show();
+        });
+        addActionButton(parent, "ENCHANT: God Bow 32k (Power 32767, Punch 255)", "#E65100", v -> {
+            GonutsBridge.apply32kEnchant(3, 32767);
+            Toast.makeText(this, "[Prestige] Applied 32k God Bow Enchants!", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    // --- TAB 4: MOVEMENT ---
     private void buildMovementTab(LinearLayout parent) {
         addSectionHeader(parent, "[MOVEMENT & MOBILITY]");
         addToggle(parent, "Flight (Creative / Vanilla Fly)", false, (v, c) -> GonutsBridge.setFlight(c));
-        addToggle(parent, "Jesus / WaterWalk (Walk on Liquids)", false, (v, c) -> GonutsBridge.setJesus(c));
         addToggle(parent, "Speed (2.5x Ground Bhop)", false, (v, c) -> GonutsBridge.setSpeed(c ? 2.5f : 1.0f));
-        addToggle(parent, "Step (Auto 2.0 Blocks Step Up)", false, (v, c) -> GonutsBridge.setStep(c));
-        addToggle(parent, "HighJump (Super Jump Boost)", false, (v, c) -> GonutsBridge.setHighJump(c));
+        addToggle(parent, "Jesus / WaterWalk", false, (v, c) -> GonutsBridge.setJesus(c));
+        addToggle(parent, "Step (2.0 Blocks Step Up)", false, (v, c) -> GonutsBridge.setStep(c));
+        addToggle(parent, "Scaffold (Auto-Bridge Under Feet)", false, (v, c) -> GonutsBridge.setScaffold(c));
         addToggle(parent, "NoFall (Cancel Fall Damage)", true, (v, c) -> GonutsBridge.setNoFall(c));
     }
 
-    private void buildWorldTab(LinearLayout parent) {
-        addSectionHeader(parent, "[WORLD & BUILDING EXPLOITS]");
-        addToggle(parent, "Scaffold (Auto Bridge Under Feet)", false, (v, c) -> GonutsBridge.setScaffold(c));
-        addToggle(parent, "FastBreak (Instant Packet Mining)", false, (v, c) -> GonutsBridge.setFastBreak(c));
-        addToggle(parent, "InstaBreak (Nuker Radius 4)", false, (v, c) -> GonutsBridge.setInstaBreak(c));
-        addToggle(parent, "NBT Enchants (Sharpness 32767 / KB 255)", false, (v, c) -> GonutsBridge.setNbtEnchants(c));
-    }
-
-    private void buildESPTab(LinearLayout parent) {
-        addSectionHeader(parent, "[QUAD-ESP & X-RAY SUITE]");
-        addToggle(parent, "ESP Base (Player Bases / Clan Claims)", false, (v, c) -> {
+    // --- TAB 5: VISUALS & BASE RECON ---
+    private void buildVisualsTab(LinearLayout parent) {
+        addSectionHeader(parent, "[PRESTIGE RECON & BASE FINDER]");
+        addToggle(parent, "Chunk Base Finder (Donut SMP Potential)", false, (v, c) -> {
             GonutsBridge.setEspBase(c);
             espView.setEspBaseEnabled(c);
         });
-        addToggle(parent, "ESP Ruong (Chests / Trapped / Barrels / Ender)", false, (v, c) -> {
+        addToggle(parent, "Ancient Debris & Netherite Finder", false, (v, c) -> {
+            GonutsBridge.setXray(c);
+            espView.setXrayEnabled(c);
+        });
+        addToggle(parent, "ESP Ruong (Chests / Barrels / Ender)", false, (v, c) -> {
             GonutsBridge.setEspChest(c);
             espView.setEspChestEnabled(c);
         });
-        addToggle(parent, "ESP Thach Anh Lon (Large Amethyst Clusters)", false, (v, c) -> {
+        addToggle(parent, "ESP Thach Anh Lon (Amethyst Clusters)", false, (v, c) -> {
             GonutsBridge.setEspAmethyst(c);
             espView.setEspAmethystEnabled(c);
         });
@@ -320,239 +351,26 @@ public class ModMenuService extends Service {
             GonutsBridge.setEspLight(c);
             espView.setEspLightEnabled(c);
         });
-        addToggle(parent, "X-Ray Ores (Diamonds, Debris, Gold, Iron)", false, (v, c) -> {
-            GonutsBridge.setXray(c);
-            espView.setXrayEnabled(c);
-        });
         addToggle(parent, "NameTags (Armor & Health Display)", true, (v, c) -> espView.setNameTagsEnabled(c));
         addToggle(parent, "Fullbright / NightVision", true, (v, c) -> GonutsBridge.setNightVision(c));
-        addToggle(parent, "Tracer Lines (Snap-lines from Crosshair)", false, (v, c) -> espView.setTracersEnabled(c));
     }
 
+    // --- TAB 6: GONUTS MARKET ---
     private void buildMarketTab(LinearLayout parent) {
-        addSectionHeader(parent, "[DONUTSMP 1:1 MARKET ENGINE]");
+        addSectionHeader(parent, "[DONUTSMP 1:1 MARKET SUITE]");
         addToggle(parent, "Balance Protection (Caps & Limits)", true, (v, c) -> GonutsBridge.setBalanceProtection(c));
-        addInputField(parent, "Max Spend Per Trade ($):", "50000");
-        addInputField(parent, "Session Spend Cap ($):", "1000000");
         addToggle(parent, "Auto-Sniper (Instant Buy Underpriced)", false, (v, c) -> GonutsBridge.setAutoSniper(c));
         addToggle(parent, "Auto-Flip (Resell at Optimal Margin)", false, (v, c) -> GonutsBridge.setAutoFlip(c));
         addToggle(parent, "Paper Trading Mode (Simulation Only)", true, (v, c) -> GonutsBridge.setPaperTrading(c));
         addToggle(parent, "Simulated GUI Slot Touch Clicker", true, (v, c) -> GonutsBridge.setGuiSlotClicker(c));
-        addInputField(parent, "DonutSMP API Key (secret.dat):", "donut_sec_***");
-    }
-
-    private void buildEnchanterTab(LinearLayout parent) {
-        addSectionHeader(parent, "[32K OVER-LEVEL ENCHANTMENT EDITOR]");
-
-        TextView desc = new TextView(this);
-        desc.setText("Toolbox 32k NBT Engine: Injects over-level enchantment structures (0x7FFF / 32767) into held ItemStack.");
-        desc.setTextSize(10.5f);
-        desc.setTextColor(Color.parseColor("#9090A0"));
-        desc.setPadding(4, 2, 4, 10);
-        parent.addView(desc);
-
-        // 1-Click Presets Header
-        TextView presetHeader = new TextView(this);
-        presetHeader.setText("⚡ 1-Click Instant 32k Presets:");
-        presetHeader.setTextSize(11f);
-        presetHeader.setTypeface(Typeface.DEFAULT_BOLD);
-        presetHeader.setTextColor(Color.parseColor("#FFCC00"));
-        presetHeader.setPadding(4, 6, 4, 4);
-        parent.addView(presetHeader);
-
-        // Preset 1: God Sword 32k
-        addPresetButton(parent, "⚔️ God Sword 32k", 
-                "Sharpness 32767 • Looting 32767 • Fire Aspect 32767 • Knockback 255 • Unbreaking 32767", 
-                "#E61D2A44", "#00FF80", v -> {
-                    GonutsBridge.nativeApply32kEnchant(1, 32767);
-                    Toast.makeText(ModMenuService.this, "Applied: God Sword 32k to held item!", Toast.LENGTH_SHORT).show();
-                });
-
-        // Preset 2: God Armor 32k
-        addPresetButton(parent, "🛡️ God Armor 32k", 
-                "Protection 32767 • Thorns 32767 • Unbreaking 32767 • Mending 1", 
-                "#E62E1C38", "#FF007F", v -> {
-                    GonutsBridge.nativeApply32kEnchant(2, 32767);
-                    Toast.makeText(ModMenuService.this, "Applied: God Armor 32k to held item!", Toast.LENGTH_SHORT).show();
-                });
-
-        // Preset 3: God Bow 32k
-        addPresetButton(parent, "🏹 God Bow 32k", 
-                "Power 32767 • Punch 255 • Flame 1 • Infinity 1", 
-                "#E6182E38", "#00E5FF", v -> {
-                    GonutsBridge.nativeApply32kEnchant(3, 32767);
-                    Toast.makeText(ModMenuService.this, "Applied: God Bow 32k to held item!", Toast.LENGTH_SHORT).show();
-                });
-
-        // Custom Level Section
-        TextView customHeader = new TextView(this);
-        customHeader.setText("⚙️ Custom Level Editor (Up to 32767):");
-        customHeader.setTextSize(11f);
-        customHeader.setTypeface(Typeface.DEFAULT_BOLD);
-        customHeader.setTextColor(Color.parseColor("#00E5FF"));
-        customHeader.setPadding(4, 14, 4, 4);
-        parent.addView(customHeader);
-
-        final EditText etLevel = new EditText(this);
-        etLevel.setText("32767");
-        etLevel.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        etLevel.setTextSize(12f);
-        etLevel.setTextColor(Color.WHITE);
-        etLevel.setPadding(14, 8, 14, 8);
-        GradientDrawable etBg = new GradientDrawable();
-        etBg.setColor(Color.parseColor("#222332"));
-        etBg.setCornerRadius(8);
-        etLevel.setBackground(etBg);
-        parent.addView(etLevel);
-
-        final SeekBar sbLevel = new SeekBar(this);
-        sbLevel.setMax(32767);
-        sbLevel.setProgress(32767);
-        sbLevel.setPadding(10, 10, 10, 10);
-        parent.addView(sbLevel);
-
-        // Synchronize Slider and Input Text
-        final boolean[] updating = {false};
-        sbLevel.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && !updating[0]) {
-                    updating[0] = true;
-                    int val = Math.max(1, progress);
-                    etLevel.setText(String.valueOf(val));
-                    updating[0] = false;
-                }
-            }
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        etLevel.addTextChangedListener(new android.text.TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override
-            public void afterTextChanged(android.text.Editable s) {
-                if (!updating[0]) {
-                    updating[0] = true;
-                    try {
-                        String text = s.toString().trim();
-                        if (!text.isEmpty()) {
-                            int val = Integer.parseInt(text);
-                            if (val > 32767) val = 32767;
-                            if (val < 1) val = 1;
-                            sbLevel.setProgress(val);
-                        }
-                    } catch (NumberFormatException ignored) {}
-                    updating[0] = false;
-                }
-            }
-        });
-
-        // Preset Chips Row (Quick jump buttons)
-        LinearLayout chipsRow = new LinearLayout(this);
-        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
-        chipsRow.setPadding(0, 6, 0, 8);
-
-        int[] quickLevels = {32767, 10000, 1000, 255};
-        for (int ql : quickLevels) {
-            final int targetLvl = ql;
-            Button chip = new Button(this);
-            chip.setText(String.valueOf(targetLvl));
-            chip.setTextSize(10f);
-            chip.setTextColor(Color.parseColor("#00FF80"));
-            chip.setBackgroundColor(Color.parseColor("#1B2333"));
-            chip.setPadding(8, 2, 8, 2);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
-            lp.setMargins(4, 0, 4, 0);
-            chip.setLayoutParams(lp);
-            chip.setOnClickListener(v -> {
-                sbLevel.setProgress(targetLvl);
-                etLevel.setText(String.valueOf(targetLvl));
-            });
-            chipsRow.addView(chip);
-        }
-        parent.addView(chipsRow);
-
-        // Apply Custom Button
-        Button btnApplyCustom = new Button(this);
-        btnApplyCustom.setText("✨ Apply Custom Level to Held Item");
-        btnApplyCustom.setTextSize(12f);
-        btnApplyCustom.setTypeface(Typeface.DEFAULT_BOLD);
-        btnApplyCustom.setTextColor(Color.WHITE);
-        GradientDrawable applyBg = new GradientDrawable();
-        applyBg.setColor(Color.parseColor("#0080FF"));
-        applyBg.setCornerRadius(10);
-        btnApplyCustom.setBackground(applyBg);
-        btnApplyCustom.setPadding(10, 10, 10, 10);
-
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        btnLp.setMargins(0, 8, 0, 12);
-        btnApplyCustom.setLayoutParams(btnLp);
-
-        btnApplyCustom.setOnClickListener(v -> {
-            int level = 32767;
-            try {
-                String str = etLevel.getText().toString().trim();
-                level = Integer.parseInt(str);
-                if (level < 1) level = 1;
-                if (level > 32767) level = 32767;
-            } catch (Exception e) {
-                level = 32767;
-            }
-            GonutsBridge.nativeApply32kEnchant(0, level);
-            Toast.makeText(ModMenuService.this, "Applied Custom 32k Enchants (Level: " + level + ") to held item!", Toast.LENGTH_SHORT).show();
-        });
-        parent.addView(btnApplyCustom);
-    }
-
-    private void addPresetButton(LinearLayout parent, String titleText, String subtitleText, 
-                                 String bgColor, String strokeColor, View.OnClickListener listener) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(12, 10, 12, 10);
-        card.setClickable(true);
-        card.setFocusable(true);
-
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor(bgColor));
-        bg.setCornerRadius(10);
-        bg.setStroke(2, Color.parseColor(strokeColor));
-        card.setBackground(bg);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 4, 0, 8);
-        card.setLayoutParams(lp);
-
-        TextView tvTitle = new TextView(this);
-        tvTitle.setText(titleText);
-        tvTitle.setTextSize(12f);
-        tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        tvTitle.setTextColor(Color.WHITE);
-        card.addView(tvTitle);
-
-        TextView tvSub = new TextView(this);
-        tvSub.setText(subtitleText);
-        tvSub.setTextSize(9.5f);
-        tvSub.setTextColor(Color.parseColor("#B0B8C8"));
-        tvSub.setPadding(0, 2, 0, 0);
-        card.addView(tvSub);
-
-        card.setOnClickListener(listener);
-        parent.addView(card);
     }
 
     private void addSectionHeader(LinearLayout parent, String title) {
         TextView tv = new TextView(this);
         tv.setText(title);
-        tv.setTextSize(11.5f);
+        tv.setTextSize(11f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setTextColor(Color.parseColor("#00E5FF"));
+        tv.setTextColor(Color.parseColor("#BA68C8"));
         tv.setPadding(0, 14, 0, 4);
         parent.addView(tv);
     }
@@ -568,24 +386,24 @@ public class ModMenuService extends Service {
         parent.addView(cb);
     }
 
-    private void addInputField(LinearLayout parent, String label, String defValue) {
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(10.5f);
-        tv.setTextColor(Color.parseColor("#B0B0C0"));
-        tv.setPadding(10, 4, 0, 2);
-        parent.addView(tv);
-
-        EditText et = new EditText(this);
-        et.setText(defValue);
-        et.setTextSize(11.5f);
-        et.setTextColor(Color.WHITE);
-        et.setPadding(14, 8, 14, 8);
+    private void addActionButton(LinearLayout parent, String text, String colorHex, View.OnClickListener listener) {
+        Button btn = new Button(this);
+        btn.setText(text);
+        btn.setTextSize(11.5f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setTextColor(Color.WHITE);
+        btn.setPadding(12, 10, 12, 10);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#222332"));
-        bg.setCornerRadius(8);
-        et.setBackground(bg);
-        parent.addView(et);
+        bg.setColor(Color.parseColor(colorHex));
+        bg.setCornerRadius(12);
+        btn.setBackground(bg);
+        btn.setOnClickListener(listener);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 6, 0, 6);
+        btn.setLayoutParams(lp);
+        parent.addView(btn);
     }
 
     private void toggleMenu() {
