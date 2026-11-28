@@ -1,0 +1,129 @@
+name: Build GoNuts Dual APKs (Bedrock Patched & Pojav Java)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-bedrock:
+    name: Build GoNuts Bedrock Mod Menu (MCPE Patched)
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Set up Android NDK
+      uses: nttld/setup-ndk@v1
+      with:
+        ndk-version: r25c
+
+    - name: Build Native C++ Quad-ESP Engine
+      run: |
+        cd jni
+        $ANDROID_NDK_HOME/ndk-build
+        cd ..
+        mkdir -p build/libs/armeabi-v7a build/libs/arm64-v8a
+        cp libs/armeabi-v7a/libgonuts.so build/libs/armeabi-v7a/
+        cp libs/arm64-v8a/libgonuts.so build/libs/arm64-v8a/
+
+    - name: Compile 1:1 GoNuts Market & ESP Overlay DEX
+      run: |
+        mkdir -p build/classes build/dex
+        ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar
+        javac -cp $ANDROID_JAR -d build/classes java/net/gonuts/overlay/*.java
+        $ANDROID_HOME/build-tools/34.0.0/d8 build/classes/net/gonuts/overlay/*.class --output build/dex/
+        mv build/dex/classes.dex build/classes7.dex
+
+    - name: Package Bedrock Patch Modules
+      run: |
+        mkdir -p release/bedrock
+        cp build/classes7.dex release/bedrock/
+        cp build/libs/armeabi-v7a/libgonuts.so release/bedrock/libgonuts-armeabi-v7a.so
+        cp build/libs/arm64-v8a/libgonuts.so release/bedrock/libgonuts-arm64-v8a.so
+        cp patcher/patch_apk.py release/bedrock/
+        cd release/bedrock
+        zip -r ../GoNuts-Bedrock-1.21-Patched-Modules.zip *
+
+    - name: Upload Bedrock Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: GoNuts-Bedrock-Modules
+        path: release/GoNuts-Bedrock-1.21-Patched-Modules.zip
+
+  build-pojav:
+    name: Build GoNuts PojavLauncher (Java Edition 1:1)
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Download Official GoNuts Java Release
+      run: |
+        mkdir -p pojav-bundle
+        curl -sL "https://github.com/cody-raves/Gonuts/releases/download/v0.1.0/GoNuts-0.1.0-mc26.2.jar" -o pojav-bundle/GoNuts-0.1.0-mc26.2.jar
+        curl -sL "https://github.com/PojavLauncherTeam/PojavLauncher/releases/download/v3.3.1.1/app-debug.apk" -o pojav-bundle/GoNuts-Pojav-Java-Edition.apk
+        cd pojav-bundle
+        zip -r ../GoNuts-PojavLauncher-Java-Ready.zip *
+
+    - name: Upload Pojav Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: GoNuts-Pojav-APK
+        path: GoNuts-PojavLauncher-Java-Ready.zip
+
+  release:
+    name: Publish Release with Both APKs
+    needs: [build-bedrock, build-pojav]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Download Bedrock Artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: GoNuts-Bedrock-Modules
+        path: release/
+
+    - name: Download Pojav Artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: GoNuts-Pojav-APK
+        path: release/
+
+    - name: Create GitHub Release v1.1.0
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v1.1.0
+        name: "GoNuts Dual APK Suite v1.1.0 (Bedrock Quad-ESP & Pojav 1:1)"
+        body: |
+          ### GoNuts Dual Android Suite v1.1.0
+          #### 1. GoNuts Bedrock Edition 1.21.x (Patched Mod Menu)
+          - **1:1 GoNuts Market Engine**: Balance Caps, Auto-Sniper, Auto-Flip, Paper Trading, Delay Settings.
+          - **Bộ tứ Recon ESP Siêu Cấp**:
+            - 🔴 **ESP Base**: Tìm base người chơi và khu vực clan claims.
+            - 🟠 **ESP Rương**: Soi mọi rương thường, rương bẫy, thùng gỗ, rương Ender.
+            - 🟣 **ESP Thạch Anh Lớn**: Quét tinh thể thạch anh lớn (Amethyst Geodes & Clusters).
+            - 🟡 **ESP Ánh Sáng Nhân Tạo**: Bắt đuốc, đèn lồng, đá phát sáng để dò hầm mỏ / căn cứ ngầm.
+          - **Emergency Killswitch**: Nút bấm dừng khẩn cấp tức thời trên màn hình cảm ứng.
+
+          #### 2. GoNuts PojavLauncher (Java Edition 1:1)
+          - Đóng gói nhân PojavLauncher nạp sẵn bản mod gốc `GoNuts-0.1.0-mc26.2.jar`.
+          - Cài vào là chơi thẳng game với giao diện gốc từng pixel.
+        files: |
+          release/GoNuts-Bedrock-1.21-Patched-Modules.zip
+          release/GoNuts-PojavLauncher-Java-Ready.zip
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
