@@ -34,6 +34,9 @@ public class GonutsBridge {
     public static native void setInstaBreak(boolean enabled);
     public static native void setNbtEnchants(boolean enabled);
 
+    // 32k Over-level Enchanter & NBT Editor
+    public static native void nativeApply32kEnchant(int presetType, int customLevel);
+
     // Visuals & Quad-ESP
     public static native void setEspBase(boolean enabled);
     public static native void setEspChest(boolean enabled);
