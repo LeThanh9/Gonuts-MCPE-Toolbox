@@ -12,21 +12,28 @@ public class GonutsBridge {
     public static native void init();
     public static native void emergencyStop();
 
+    // Gooba DonutSMP Modules
+    public static native void setLightDebug(boolean enabled);
+    public static native void setStaffRadar(boolean enabled);
+    public static native void setBaseStashManager(boolean enabled);
+    public static native void setFreecam(boolean enabled);
+
+    // Gooba Combat & Weapon Swaps
+    public static native void setMaceSwap(boolean enabled);
+    public static native void setAutoInvTotem(boolean enabled);
+    public static native void setTotemChams(boolean enabled);
+    public static native void setShaderSky(boolean enabled);
+
     // Prestige Crystal & Mace
     public static native void setAutoCrystal(boolean enabled);
-    public static native void setAutoHitCrystal(boolean enabled);
     public static native void setAnchorMacro(boolean enabled);
-    public static native void setAutoTotem(boolean enabled);
     public static native void setAutoMace(boolean enabled);
-    public static native void setBreachSwap(boolean enabled);
-    public static native void setWindChargeAura(boolean enabled);
 
-    // Prestige Sword PvP
+    // Sword PvP
     public static native void setTriggerBot(boolean enabled);
     public static native void setWTap(boolean enabled);
     public static native void setShieldBreaker(boolean enabled);
     public static native void setBackTrack(boolean enabled);
-    public static native void setSilentAim(boolean enabled);
     public static native void setHitbox(boolean enabled);
     public static native void setKillAura(boolean enabled);
 
@@ -50,9 +57,7 @@ public class GonutsBridge {
     public static native void setNightVision(boolean enabled);
 
     // GoNuts Market
-    public static native void setBalanceProtection(boolean enabled);
     public static native void setAutoSniper(boolean enabled);
     public static native void setAutoFlip(boolean enabled);
     public static native void setPaperTrading(boolean enabled);
-    public static native void setGuiSlotClicker(boolean enabled);
 }
