@@ -13,16 +13,14 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.widget.*;
 
 public class ModMenuService extends Service {
     private WindowManager windowManager;
     private View floatingIcon;
+    private View killswitchBtn;
     private View menuView;
+    private ESPOverlayView espView;
     private boolean isMenuOpen = false;
 
     public static void start(Context context) {
@@ -35,9 +33,7 @@ public class ModMenuService extends Service {
     }
 
     @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onCreate() {
@@ -46,6 +42,8 @@ public class ModMenuService extends Service {
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         createFloatingIcon();
+        createKillswitchButton();
+        createESPOverlay();
         createMenuView();
     }
 
@@ -59,60 +57,104 @@ public class ModMenuService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
-
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = 40;
         params.y = 150;
 
-        Button iconBtn = new Button(this);
-        iconBtn.setText("GN");
-        iconBtn.setTextSize(14);
-        iconBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        iconBtn.setTextColor(Color.WHITE);
+        Button btn = new Button(this);
+        btn.setText("GN");
+        btn.setTextSize(14);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setTextColor(Color.WHITE);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.parseColor("#E61E1E28"));
+        bg.setColor(Color.parseColor("#E612131C"));
         bg.setStroke(3, Color.parseColor("#00FF80"));
-        iconBtn.setBackground(bg);
+        btn.setBackground(bg);
 
-        iconBtn.setOnTouchListener(new View.OnTouchListener() {
-            private int initialX, initialY;
-            private float initialTouchX, initialTouchY;
-            private boolean isClick = false;
+        btn.setOnTouchListener(new View.OnTouchListener() {
+            private int initX, initY;
+            private float touchX, touchY;
+            private boolean isClick;
 
             @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        initialX = params.x;
-                        initialY = params.y;
-                        initialTouchX = event.getRawX();
-                        initialTouchY = event.getRawY();
+                        initX = params.x; initY = params.y;
+                        touchX = e.getRawX(); touchY = e.getRawY();
                         isClick = true;
                         return true;
-
                     case MotionEvent.ACTION_MOVE:
-                        if (Math.abs(event.getRawX() - initialTouchX) > 10 || Math.abs(event.getRawY() - initialTouchY) > 10) {
-                            isClick = false;
-                        }
-                        params.x = initialX + (int) (event.getRawX() - initialTouchX);
-                        params.y = initialY + (int) (event.getRawY() - initialTouchY);
+                        if (Math.abs(e.getRawX() - touchX) > 10 || Math.abs(e.getRawY() - touchY) > 10) isClick = false;
+                        params.x = initX + (int) (e.getRawX() - touchX);
+                        params.y = initY + (int) (e.getRawY() - touchY);
                         windowManager.updateViewLayout(floatingIcon, params);
                         return true;
-
                     case MotionEvent.ACTION_UP:
-                        if (isClick) {
-                            toggleMenu();
-                        }
+                        if (isClick) toggleMenu();
                         return true;
                 }
                 return false;
             }
         });
 
-        floatingIcon = iconBtn;
+        floatingIcon = btn;
         windowManager.addView(floatingIcon, params);
+    }
+
+    private void createKillswitchButton() {
+        int layoutType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                110, 110, layoutType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.x = 40;
+        params.y = 150;
+
+        Button ks = new Button(this);
+        ks.setText("STOP");
+        ks.setTextSize(11);
+        ks.setTypeface(Typeface.DEFAULT_BOLD);
+        ks.setTextColor(Color.WHITE);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(Color.parseColor("#E6D32F2F"));
+        bg.setStroke(2, Color.parseColor("#FF5252"));
+        ks.setBackground(bg);
+
+        ks.setOnClickListener(v -> {
+            GonutsBridge.emergencyStop();
+            Toast.makeText(this, "[GoNuts] EMERGENCY KILLSWITCH TRIGGERED! All trading and hooks stopped.", Toast.LENGTH_SHORT).show();
+            if (isMenuOpen) toggleMenu();
+        });
+
+        killswitchBtn = ks;
+        windowManager.addView(killswitchBtn, params);
+    }
+
+    private void createESPOverlay() {
+        int layoutType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                layoutType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT
+        );
+
+        espView = new ESPOverlayView(this);
+        windowManager.addView(espView, params);
     }
 
     private void createMenuView() {
@@ -121,26 +163,25 @@ public class ModMenuService extends Service {
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                680, 850, layoutType,
+                720, 920, layoutType,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
         );
-
         params.gravity = Gravity.CENTER;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(30, 25, 30, 25);
 
-        GradientDrawable menuBg = new GradientDrawable();
-        menuBg.setColor(Color.parseColor("#F216161E"));
-        menuBg.setCornerRadius(24);
-        menuBg.setStroke(2, Color.parseColor("#3300FF80"));
-        root.setBackground(menuBg);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#F511121A"));
+        bg.setCornerRadius(28);
+        bg.setStroke(2, Color.parseColor("#3300FF80"));
+        root.setBackground(bg);
 
-        // Header
+        // Header Title
         TextView title = new TextView(this);
-        title.setText("GONUTS CLIENT (BEDROCK)");
+        title.setText("GONUTS 1:1 CLIENT (DONUTSMP)");
         title.setTextSize(16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.parseColor("#00FF80"));
@@ -148,26 +189,60 @@ public class ModMenuService extends Service {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("MCPE 1.21.x Edition • In-Game Mod Menu");
+        sub.setText("DonutSMP Arbitrage & Advanced Quad-ESP Engine");
         sub.setTextSize(11);
-        sub.setTextColor(Color.parseColor("#A0A0B0"));
+        sub.setTextColor(Color.parseColor("#9090A0"));
         sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, 4, 0, 16);
+        sub.setPadding(0, 4, 0, 14);
         root.addView(sub);
 
+        // Tab Selector
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setGravity(Gravity.CENTER);
+
+        final LinearLayout marketContainer = new LinearLayout(this);
+        marketContainer.setOrientation(LinearLayout.VERTICAL);
+
+        final LinearLayout espContainer = new LinearLayout(this);
+        espContainer.setOrientation(LinearLayout.VERTICAL);
+        espContainer.setVisibility(View.GONE);
+
+        final Button btnTabMarket = createTabButton("Market Engine", true);
+        final Button btnTabESP = createTabButton("Visuals & ESP", false);
+
+        btnTabMarket.setOnClickListener(v -> {
+            marketContainer.setVisibility(View.VISIBLE);
+            espContainer.setVisibility(View.GONE);
+            btnTabMarket.setTextColor(Color.parseColor("#00FF80"));
+            btnTabESP.setTextColor(Color.parseColor("#808090"));
+        });
+
+        btnTabESP.setOnClickListener(v -> {
+            marketContainer.setVisibility(View.GONE);
+            espContainer.setVisibility(View.VISIBLE);
+            btnTabMarket.setTextColor(Color.parseColor("#808090"));
+            btnTabESP.setTextColor(Color.parseColor("#00FF80"));
+        });
+
+        tabRow.addView(btnTabMarket);
+        tabRow.addView(btnTabESP);
+        root.addView(tabRow);
+
         ScrollView scroll = new ScrollView(this);
-        LinearLayout items = new LinearLayout(this);
-        items.setOrientation(LinearLayout.VERTICAL);
+        scroll.setPadding(0, 10, 0, 0);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
 
-        // Cheat Toggles
-        addToggle(items, "Flight (NoClip / Free Cam)", (v, checked) -> GonutsBridge.setFlight(checked));
-        addToggle(items, "KillAura (Sweep Reach 5.0m)", (v, checked) -> GonutsBridge.setKillAura(checked));
-        addToggle(items, "Speed (2.0x Boost)", (v, checked) -> GonutsBridge.setSpeed(checked ? 2.0f : 1.0f));
-        addToggle(items, "NoFall (Packet Spoof)", (v, checked) -> GonutsBridge.setNoFall(checked));
-        addToggle(items, "Fullbright / NightVision", (v, checked) -> GonutsBridge.setNightVision(checked));
-        addToggle(items, "ESP (Player / Mob Tracer)", (v, checked) -> GonutsBridge.setESP(checked));
+        // --- TAB 1: MARKET ENGINE (1:1 GONUTS) ---
+        buildMarketTab(marketContainer);
+        content.addView(marketContainer);
 
-        scroll.addView(items);
+        // --- TAB 2: ADVANCED QUAD-ESP ---
+        buildESPTab(espContainer);
+        content.addView(espContainer);
+
+        scroll.addView(content);
         root.addView(scroll);
 
         menuView = root;
@@ -175,14 +250,93 @@ public class ModMenuService extends Service {
         windowManager.addView(menuView, params);
     }
 
-    private void addToggle(LinearLayout parent, String label, CheckBox.OnCheckedChangeListener listener) {
+    private Button createTabButton(String text, boolean active) {
+        Button btn = new Button(this);
+        btn.setText(text);
+        btn.setTextSize(12);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setTextColor(active ? Color.parseColor("#00FF80") : Color.parseColor("#808090"));
+        btn.setBackgroundColor(Color.TRANSPARENT);
+        return btn;
+    }
+
+    private void buildMarketTab(LinearLayout parent) {
+        addSectionHeader(parent, "[1] START HERE: BALANCE & SAFETY");
+        addToggle(parent, "Balance Protection (Caps & Limits)", true, (v, c) -> GonutsBridge.setBalanceProtection(c));
+        addInputField(parent, "Max Spend Per Trade ($):", "50000");
+        addInputField(parent, "Session Spend Cap ($):", "1000000");
+        addInputField(parent, "Humanized Touch Delay (ms):", "250");
+
+        addSectionHeader(parent, "[2] TRADING & ORDER BOOK SCANNER");
+        addToggle(parent, "Auto-Sniper (Instant Buy Underpriced)", false, (v, c) -> GonutsBridge.setAutoSniper(c));
+        addToggle(parent, "Auto-Flip (Resell at Optimal Margin)", false, (v, c) -> GonutsBridge.setAutoFlip(c));
+        addToggle(parent, "Paper Trading Mode (Simulation Only)", true, (v, c) -> GonutsBridge.setPaperTrading(c));
+        addToggle(parent, "Simulated GUI Slot Clicker", true, (v, c) -> GonutsBridge.setGuiSlotClicker(c));
+
+        addSectionHeader(parent, "[3] TOOLS & DONUTSMP API");
+        addInputField(parent, "DonutSMP API Key (secret.dat):", "donut_sec_***");
+    }
+
+    private void buildESPTab(LinearLayout parent) {
+        addSectionHeader(parent, "[QUAD-ESP] RECONNAISSANCE & RADAR");
+        addToggle(parent, "ESP Base (Player Bases / Claims Finder)", false, (v, c) -> {
+            GonutsBridge.setEspBase(c);
+            espView.setEspBaseEnabled(c);
+        });
+        addToggle(parent, "ESP Ruong (Chests / Trapped / Barrels / Ender)", false, (v, c) -> {
+            GonutsBridge.setEspChest(c);
+            espView.setEspChestEnabled(c);
+        });
+        addToggle(parent, "ESP Thach Anh Lon (Large Amethyst Clusters)", false, (v, c) -> {
+            GonutsBridge.setEspAmethyst(c);
+            espView.setEspAmethystEnabled(c);
+        });
+        addToggle(parent, "ESP Anh Sang Nhan Tao (Torches / Lanterns / Glowstone)", false, (v, c) -> {
+            GonutsBridge.setEspLight(c);
+            espView.setEspLightEnabled(c);
+        });
+        addToggle(parent, "Tracer Lines (Snap-lines from Crosshair)", false, (v, c) -> espView.setTracersEnabled(c));
+    }
+
+    private void addSectionHeader(LinearLayout parent, String title) {
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextSize(12);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextColor(Color.parseColor("#00E5FF"));
+        tv.setPadding(0, 16, 0, 6);
+        parent.addView(tv);
+    }
+
+    private void addToggle(LinearLayout parent, String label, boolean def, CompoundButton.OnCheckedChangeListener listener) {
         CheckBox cb = new CheckBox(this);
         cb.setText(label);
+        cb.setChecked(def);
         cb.setTextColor(Color.WHITE);
-        cb.setTextSize(13);
-        cb.setPadding(12, 10, 12, 10);
+        cb.setTextSize(12.5f);
+        cb.setPadding(10, 8, 10, 8);
         cb.setOnCheckedChangeListener(listener);
         parent.addView(cb);
+    }
+
+    private void addInputField(LinearLayout parent, String label, String defValue) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(11);
+        tv.setTextColor(Color.parseColor("#B0B0C0"));
+        tv.setPadding(12, 4, 0, 2);
+        parent.addView(tv);
+
+        EditText et = new EditText(this);
+        et.setText(defValue);
+        et.setTextSize(12);
+        et.setTextColor(Color.WHITE);
+        et.setPadding(16, 10, 16, 10);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#222332"));
+        bg.setCornerRadius(10);
+        et.setBackground(bg);
+        parent.addView(et);
     }
 
     private void toggleMenu() {
@@ -194,6 +348,8 @@ public class ModMenuService extends Service {
     public void onDestroy() {
         super.onDestroy();
         if (floatingIcon != null) windowManager.removeView(floatingIcon);
+        if (killswitchBtn != null) windowManager.removeView(killswitchBtn);
         if (menuView != null) windowManager.removeView(menuView);
+        if (espView != null) windowManager.removeView(espView);
     }
 }
