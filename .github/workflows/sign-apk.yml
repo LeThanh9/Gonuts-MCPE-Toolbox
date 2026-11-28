@@ -26,22 +26,19 @@ jobs:
         curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.3.0/Minecraft_1.21.132_Gooba_Prestige_Toolbox_Patched.apk" -o input.apk
         ls -lh input.apk
 
-    - name: Zipalign APK (4-byte alignment)
+    - name: Zipalign and Sign APK with apksigner (v1, v2, v3)
       run: |
-        zipalign -p -f 4 input.apk aligned.apk
+        BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+        echo "Using Android Build Tools: $BUILD_TOOLS"
+        
+        $BUILD_TOOLS/zipalign -p -f 4 input.apk aligned.apk
         ls -lh aligned.apk
-
-    - name: Generate Android Debug Keystore
-      run: |
+        
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
-    - name: Sign APK with apksigner (v1, v2, v3)
-      run: |
-        apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk aligned.apk
-
-    - name: Verify Signature Integrity
-      run: |
-        apksigner verify --verbose Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk
+        
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk aligned.apk
+        
+        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21.132_Prestige_Toolbox_Signed_v2.apk
 
     - name: Upload Signed APK to Release v1.3.0
       uses: softprops/action-gh-release@v2
