@@ -48,7 +48,7 @@ jobs:
         unzip -q modules.zip -d modules/
         ls -la modules/
 
-    - name: Compile In-Game Menu into classes2.dex
+    - name: Compile In-Game Menu into classes6.dex
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
         PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | tail -n 1)
@@ -58,8 +58,8 @@ jobs:
         mkdir -p build_classes mod_dex
         javac -cp "$PLATFORM/android.jar" -d build_classes java/net/gonuts/overlay/*.java
         $BUILD_TOOLS/d8 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
-        mv ./mod_dex/classes.dex ./classes2.dex
-        ls -lh classes2.dex
+        mv ./mod_dex/classes.dex ./classes6.dex
+        ls -lh classes6.dex
 
     - name: Extract & Smali-Hook MainActivity in DEX
       run: |
@@ -163,7 +163,7 @@ jobs:
             target_dex_name = pf.read().strip()
 
         patched_dex_file = f"patched_{target_dex_name}"
-        classes2_dex = "classes2.dex"
+        classes2_dex = "classes6.dex"
         patched_so = "native_work/lib/arm64-v8a/libminecraftpe.so"
         libgonuts_so = "native_work/libgonuts.so"
 
@@ -184,8 +184,8 @@ jobs:
             zout.write(patched_dex_file, target_dex_name)
             print(f"[+] Injected patched {target_dex_name} (with InGameMenu hook)")
 
-            zout.write(classes2_dex, "classes2.dex")
-            print("[+] Injected classes2.dex (InGameMenu UI & Bridge)")
+            zout.write(classes2_dex, "classes6.dex")
+            print("[+] Injected classes6.dex (InGameMenu UI & Bridge)")
 
             zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so")
             print("[+] Injected patchelf-linked libminecraftpe.so")
