@@ -7,6 +7,11 @@
 #define LOG_TAG "GoobaNative"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
+__attribute__((constructor)) void gonuts_native_entry() {
+    LOGI("[Gooba x Prestige x Toolbox] Native engine loaded inside Minecraft Bedrock runtime.");
+}
+
+
 // Gooba DonutSMP Modules
 static bool g_lightDebug = false;
 static bool g_staffRadar = true;
