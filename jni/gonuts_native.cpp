@@ -45,6 +45,7 @@ static bool g_noFall = true;
 static bool g_espBase = false;
 static bool g_xray = false;
 static bool g_espChest = false;
+static bool g_espShulker = false;
 static bool g_espAmethyst = false;
 static bool g_espLight = false;
 static bool g_nightVision = true;
@@ -108,6 +109,7 @@ JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setNoFall(JNIEnv *en
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setEspBase(JNIEnv *env, jclass clazz, jboolean v) { g_espBase = v; }
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setXray(JNIEnv *env, jclass clazz, jboolean v) { g_xray = v; }
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setEspChest(JNIEnv *env, jclass clazz, jboolean v) { g_espChest = v; }
+JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setEspShulker(JNIEnv *env, jclass clazz, jboolean v) { g_espShulker = v; LOGI("[Gooba x Toolbox] Shulker ESP: %s", v?"ON":"OFF"); }
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setEspAmethyst(JNIEnv *env, jclass clazz, jboolean v) { g_espAmethyst = v; }
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setEspLight(JNIEnv *env, jclass clazz, jboolean v) { g_espLight = v; }
 JNIEXPORT void JNICALL Java_net_gonuts_overlay_GonutsBridge_setNightVision(JNIEnv *env, jclass clazz, jboolean v) { g_nightVision = v; }
