@@ -239,7 +239,7 @@ public class InGameMenu {
                 addToggle(activity, "Light Debug (8x8 Grid)", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setLightDebug(v);
-                        if (espOverlay != null) espOverlay.setLightDebug(v);
+                        if (espOverlay != null) espOverlay.setLightDebugEnabled(v);
                     }
                 });
                 addToggle(activity, "Staff Radar (Vanished Mod Alert)", true, new ToggleCallback() {
@@ -248,7 +248,7 @@ public class InGameMenu {
                 addToggle(activity, "Base & Stash Manager", true, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setBaseStashManager(v);
-                        if (espOverlay != null) espOverlay.setEspBase(v);
+                        if (espOverlay != null) espOverlay.setEspBaseEnabled(v);
                     }
                 });
                 addToggle(activity, "Totem Chams & Fast Totem", true, new ToggleCallback() {
@@ -347,35 +347,35 @@ public class InGameMenu {
                 addToggle(activity, "Base & Underground Stash ESP", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setEspBase(v);
-                        if (espOverlay != null) espOverlay.setEspBase(v);
+                        if (espOverlay != null) espOverlay.setEspBaseEnabled(v);
                     }
                 });
                 addToggle(activity, "Chest & Container ESP", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setEspChest(v);
-                        if (espOverlay != null) espOverlay.setEspChest(v);
+                        if (espOverlay != null) espOverlay.setEspChestEnabled(v);
                     }
                 });
                 addToggle(activity, "Amethyst Cluster ESP", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setEspAmethyst(v);
-                        if (espOverlay != null) espOverlay.setEspAmethyst(v);
+                        if (espOverlay != null) espOverlay.setEspAmethystEnabled(v);
                     }
                 });
                 addToggle(activity, "Player Nametags & Health", true, new ToggleCallback() {
                     public void onToggle(boolean v) {
-                        if (espOverlay != null) espOverlay.setNameTags(v);
+                        if (espOverlay != null) espOverlay.setNameTagsEnabled(v);
                     }
                 });
                 addToggle(activity, "Player Tracers", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
-                        if (espOverlay != null) espOverlay.setTracers(v);
+                        if (espOverlay != null) espOverlay.setTracersEnabled(v);
                     }
                 });
                 addToggle(activity, "X-Ray Ores (Diamond/Netherite)", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setXray(v);
-                        if (espOverlay != null) espOverlay.setXray(v);
+                        if (espOverlay != null) espOverlay.setXrayEnabled(v);
                     }
                 });
                 addToggle(activity, "Night Vision (Fullbright)", true, new ToggleCallback() {
@@ -525,11 +525,11 @@ public class InGameMenu {
             public void onClick(View v) {
                 GonutsBridge.emergencyStop();
                 if (espOverlay != null) {
-                    espOverlay.setEspBase(false);
-                    espOverlay.setEspChest(false);
-                    espOverlay.setEspAmethyst(false);
-                    espOverlay.setXray(false);
-                    espOverlay.setLightDebug(false);
+                    espOverlay.setEspBaseEnabled(false);
+                    espOverlay.setEspChestEnabled(false);
+                    espOverlay.setEspAmethystEnabled(false);
+                    espOverlay.setXrayEnabled(false);
+                    espOverlay.setLightDebugEnabled(false);
                 }
                 Toast.makeText(activity, "All Cheats & Macros Stopped!", Toast.LENGTH_SHORT).show();
                 loadTabContent(activity);
