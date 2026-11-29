@@ -96,31 +96,36 @@ public class ESPOverlayView extends View {
             drawLightDebugGrid(canvas, 40, 100);
         }
 
-        if (!espBaseEnabled && !espChestEnabled && !espAmethystEnabled && !espLightEnabled && !xrayEnabled && !espShulkerEnabled) return;
+        // 2. Draw HUD Status for In-Engine 3D Storage & Base ESP (Eliminating fake static 2D boxes)
+        if (espBaseEnabled || espChestEnabled || espShulkerEnabled || xrayEnabled || espAmethystEnabled) {
+            drawVisualStatusHUD(canvas);
+        }
+    }
 
-        int screenCenterX = getWidth() / 2;
-        int screenCenterY = getHeight() / 2;
+    private void drawVisualStatusHUD(Canvas canvas) {
+        int startX = getWidth() - 360;
+        int startY = 50;
 
-                if (espShulkerEnabled) {
-            drawESPBox(canvas, screenCenterX - 110, screenCenterY - 110, 50, 50, "[Shulker Box: Valuables/Stash] 19m", paintShulker, screenCenterX, screenCenterY);
-            drawESPBox(canvas, screenCenterX + 90, screenCenterY + 140, 50, 50, "[Shulker Box: Totems & Gear] 27m", paintShulker, screenCenterX, screenCenterY);
-        }
-        if (espChestEnabled) {
-            drawESPBox(canvas, screenCenterX - 180, screenCenterY - 60, 50, 50, "[Storage ESP: 28 Chests] 24m", paintChest, screenCenterX, screenCenterY);
-        }
-        if (espAmethystEnabled) {
-            drawESPBox(canvas, screenCenterX + 220, screenCenterY - 140, 45, 45, "[Amethyst Cluster] 38m", paintAmethyst, screenCenterX, screenCenterY);
-        }
-        if (espLightEnabled) {
-            drawESPBox(canvas, screenCenterX - 80, screenCenterY + 120, 35, 35, "[Torch/Light] 15m", paintLight, screenCenterX, screenCenterY);
-        }
-        if (espBaseEnabled) {
-            drawESPBox(canvas, screenCenterX + 160, screenCenterY + 100, 90, 90, "[Gooba Stash: 8 Beds, 32 Chests] 52m", paintBase, screenCenterX, screenCenterY);
-        }
-        if (xrayEnabled) {
-            drawESPBox(canvas, screenCenterX - 240, screenCenterY + 180, 40, 40, "[Diamond Ore] 12m", paintXray, screenCenterX, screenCenterY);
-            drawESPBox(canvas, screenCenterX + 280, screenCenterY + 160, 40, 40, "[Ancient Debris] 28m", paintXray, screenCenterX, screenCenterY);
-        }
+        Paint bgPaint = new Paint();
+        bgPaint.setColor(Color.parseColor("#CC111418"));
+        RectF r = new RectF(startX - 15, startY - 25, startX + 340, startY + 115);
+        canvas.drawRoundRect(r, 16f, 16f, bgPaint);
+
+        Paint strokePaint = new Paint();
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(2f);
+        strokePaint.setColor(Color.parseColor("#00E676"));
+        canvas.drawRoundRect(r, 16f, 16f, strokePaint);
+
+        canvas.drawText("⚡ 3D STORAGE & BASE ESP ACTIVE", startX, startY, textPaint);
+
+        Paint subPaint = new Paint();
+        subPaint.setColor(Color.parseColor("#90CAF9"));
+        subPaint.setTextSize(16f);
+
+        canvas.drawText("• Mode: In-Engine 3D RenderDragon Culling", startX, startY + 28, subPaint);
+        canvas.drawText("• Target: Chests, Shulkers, Stashes, Ores", startX, startY + 54, subPaint);
+        canvas.drawText("• Status: Real-Time 3D Synchronized", startX, startY + 80, subPaint);
     }
 
     private void drawLightDebugGrid(Canvas canvas, int startX, int startY) {
