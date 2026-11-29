@@ -350,6 +350,12 @@ public class InGameMenu {
                         if (espOverlay != null) espOverlay.setEspBaseEnabled(v);
                     }
                 });
+                                addToggle(activity, "Shulker Box ESP (Hidden Stashes/Totems)", false, new ToggleCallback() {
+                    public void onToggle(boolean v) {
+                        GonutsBridge.setEspShulker(v);
+                        if (espOverlay != null) espOverlay.setEspShulkerEnabled(v);
+                    }
+                });
                 addToggle(activity, "Chest & Container ESP", false, new ToggleCallback() {
                     public void onToggle(boolean v) {
                         GonutsBridge.setEspChest(v);
@@ -527,6 +533,7 @@ public class InGameMenu {
                 if (espOverlay != null) {
                     espOverlay.setEspBaseEnabled(false);
                     espOverlay.setEspChestEnabled(false);
+                    espOverlay.setEspShulkerEnabled(false);
                     espOverlay.setEspAmethystEnabled(false);
                     espOverlay.setXrayEnabled(false);
                     espOverlay.setLightDebugEnabled(false);
