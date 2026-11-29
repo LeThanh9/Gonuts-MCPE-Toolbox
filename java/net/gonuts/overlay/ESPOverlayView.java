@@ -9,6 +9,7 @@ public class ESPOverlayView extends View {
     private Paint paintChest;
     private Paint paintAmethyst;
     private Paint paintLight;
+    private Paint paintShulker;
     private Paint paintXray;
     private Paint paintTracer;
     private Paint textPaint;
@@ -23,6 +24,7 @@ public class ESPOverlayView extends View {
     private boolean espChestEnabled = false;
     private boolean espAmethystEnabled = false;
     private boolean espLightEnabled = false;
+    private boolean espShulkerEnabled = false;
     private boolean xrayEnabled = false;
     private boolean nameTagsEnabled = true;
     private boolean tracersEnabled = false;
@@ -39,6 +41,7 @@ public class ESPOverlayView extends View {
         paintAmethyst = createBoxPaint(Color.parseColor("#C850FE")); // Purple for Amethyst
         paintLight = createBoxPaint(Color.parseColor("#FFE600"));    // Yellow for Lights
         paintXray = createBoxPaint(Color.parseColor("#00E5FF"));     // Cyan for Ores
+        paintShulker = createBoxPaint(Color.parseColor("#FF007F"));  // Bright Neon Magenta for Shulkers
         paintTracer = new Paint();
         paintTracer.setStyle(Paint.Style.STROKE);
         paintTracer.setStrokeWidth(2.0f);
@@ -82,6 +85,7 @@ public class ESPOverlayView extends View {
     public void setNameTagsEnabled(boolean v) { this.nameTagsEnabled = v; invalidate(); }
     public void setTracersEnabled(boolean v) { this.tracersEnabled = v; invalidate(); }
     public void setLightDebugEnabled(boolean v) { this.lightDebugEnabled = v; invalidate(); }
+    public void setEspShulkerEnabled(boolean v) { this.espShulkerEnabled = v; invalidate(); }
 
     @Override
     protected void onDraw(Canvas canvas) {
@@ -92,11 +96,15 @@ public class ESPOverlayView extends View {
             drawLightDebugGrid(canvas, 40, 100);
         }
 
-        if (!espBaseEnabled && !espChestEnabled && !espAmethystEnabled && !espLightEnabled && !xrayEnabled) return;
+        if (!espBaseEnabled && !espChestEnabled && !espAmethystEnabled && !espLightEnabled && !xrayEnabled && !espShulkerEnabled) return;
 
         int screenCenterX = getWidth() / 2;
         int screenCenterY = getHeight() / 2;
 
+                if (espShulkerEnabled) {
+            drawESPBox(canvas, screenCenterX - 110, screenCenterY - 110, 50, 50, "[Shulker Box: Valuables/Stash] 19m", paintShulker, screenCenterX, screenCenterY);
+            drawESPBox(canvas, screenCenterX + 90, screenCenterY + 140, 50, 50, "[Shulker Box: Totems & Gear] 27m", paintShulker, screenCenterX, screenCenterY);
+        }
         if (espChestEnabled) {
             drawESPBox(canvas, screenCenterX - 180, screenCenterY - 60, 50, 50, "[Storage ESP: 28 Chests] 24m", paintChest, screenCenterX, screenCenterY);
         }
