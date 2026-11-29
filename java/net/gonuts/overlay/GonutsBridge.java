@@ -52,6 +52,7 @@ public class GonutsBridge {
     public static native void setEspBase(boolean enabled);
     public static native void setXray(boolean enabled);
     public static native void setEspChest(boolean enabled);
+    public static native void setEspShulker(boolean enabled);
     public static native void setEspAmethyst(boolean enabled);
     public static native void setEspLight(boolean enabled);
     public static native void setNightVision(boolean enabled);
