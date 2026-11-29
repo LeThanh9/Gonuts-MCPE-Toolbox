@@ -61,50 +61,83 @@ jobs:
         mv ./mod_dex/classes.dex ./classes2.dex
         ls -lh classes2.dex
 
-    - name: Extract & Smali-Hook MainActivity in classes.dex
+    - name: Extract & Smali-Hook MainActivity in DEX
       run: |
-        unzip -p base_arm64.apk classes.dex > original_classes.dex
-        java -jar baksmali.jar d original_classes.dex -o smali_out
+        mkdir -p dex_extract
+        unzip -q base_arm64.apk "classes*.dex" -d dex_extract/
+        ls -lh dex_extract/
+
+        for f in dex_extract/classes*.dex; do
+          bname=$(basename "$f" .dex)
+          echo "[*] Disassembling $bname..."
+          java -jar baksmali.jar d "$f" -o "smali_${bname}"
+        done
 
         python3 - << 'EOF'
-        import os
+        import os, sys
 
-        target = None
-        for root, dirs, files in os.walk("smali_out"):
-            for f in files:
-                if f == "MainActivity.smali":
-                    target = os.path.join(root, f)
-                    break
-            if target:
+        target_file = None
+        target_dex = None
+
+        for root, dirs, files in os.walk("."):
+            if "smali_classes" in root:
+                for f in files:
+                    if f == "MainActivity.smali":
+                        target_file = os.path.join(root, f)
+                        parts = root.split(os.sep)
+                        for p in parts:
+                            if p.startswith("smali_classes"):
+                                target_dex = p.replace("smali_", "") + ".dex"
+                                break
+                        break
+            if target_file:
                 break
 
-        if not target:
-            raise Exception("MainActivity.smali not found!")
+        if not target_file:
+            raise Exception("MainActivity.smali not found in any disassembled DEX!")
 
-        with open(target, "r", encoding="utf-8") as f:
-            content = f.read()
+        print(f"[+] Found MainActivity at: {target_file}")
+        print(f"[+] Belongs to: {target_dex}")
 
-        idx = content.find("onCreate(")
-        if idx == -1:
-            raise Exception("onCreate not found in MainActivity.smali!")
+        with open("patched_dex_name.txt", "w") as pf:
+            pf.write(target_dex)
 
-        end_idx = content.find(".end method", idx)
-        sub = content[idx:end_idx]
-        ret_idx = sub.rfind("return-void")
-        if ret_idx == -1:
-            raise Exception("return-void not found in onCreate!")
+        with open(target_file, "r", encoding="utf-8") as f:
+            lines = f.readlines()
 
-        hook = "    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n    return-void"
-        new_sub = sub[:ret_idx] + hook + sub[ret_idx + len("return-void"):]
-        content = content[:idx] + new_sub + content[end_idx:]
+        new_lines = []
+        in_on_create = False
+        hook_inserted = False
 
-        with open(target, "w", encoding="utf-8") as f:
-            f.write(content)
-        print(f"[+] Successfully injected InGameMenu hook into {target}")
+        for line in lines:
+            if ".method" in line and "onCreate(" in line:
+                in_on_create = True
+            new_lines.append(line)
+            if in_on_create and not hook_inserted and ("invoke-super" in line or "return-void" in line) and "onCreate(" in line:
+                new_lines.append("    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n")
+                hook_inserted = True
+            elif in_on_create and not hook_inserted and "return-void" in line:
+                new_lines.pop()
+                new_lines.append("    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n")
+                new_lines.append("    return-void\n")
+                hook_inserted = True
+            if in_on_create and ".end method" in line:
+                in_on_create = False
+
+        if not hook_inserted:
+            raise Exception(f"Could not insert hook into onCreate of {target_file}")
+
+        with open(target_file, "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
+
+        print("[+] Hook successfully inserted into MainActivity.smali!")
         EOF
 
-        java -jar smali.jar a smali_out -o patched_classes.dex
-        ls -lh patched_classes.dex
+        TARGET_DEX=$(cat patched_dex_name.txt)
+        SMALI_DIR="smali_${TARGET_DEX%.*}"
+        echo "[*] Reassembling $SMALI_DIR into patched_${TARGET_DEX}..."
+        java -jar smali.jar a "$SMALI_DIR" -o "patched_${TARGET_DEX}"
+        ls -lh "patched_${TARGET_DEX}"
 
     - name: Patch Native libminecraftpe.so with patchelf
       run: |
@@ -126,25 +159,30 @@ jobs:
         base_apk = "base_arm64.apk"
         output_apk = "repacked_arm64.apk"
 
-        patched_classes_dex = "patched_classes.dex"
+        with open("patched_dex_name.txt", "r") as pf:
+            target_dex_name = pf.read().strip()
+
+        patched_dex_file = f"patched_{target_dex_name}"
         classes2_dex = "classes2.dex"
         patched_so = "native_work/lib/arm64-v8a/libminecraftpe.so"
         libgonuts_so = "native_work/libgonuts.so"
 
         print(f"[*] Repacking {base_apk} -> {output_apk}...")
+        print(f"[*] Replacing {target_dex_name} with {patched_dex_file}")
+
         with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(output_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 if item.filename.startswith("META-INF/"):
                     continue
-                if item.filename == "classes.dex":
+                if item.filename == target_dex_name:
                     continue
                 if item.filename == "lib/arm64-v8a/libminecraftpe.so":
                     continue
                 
                 zout.writestr(item, zin.read(item.filename))
 
-            zout.write(patched_classes_dex, "classes.dex")
-            print("[+] Injected patched classes.dex (with InGameMenu hook)")
+            zout.write(patched_dex_file, target_dex_name)
+            print(f"[+] Injected patched {target_dex_name} (with InGameMenu hook)")
 
             zout.write(classes2_dex, "classes2.dex")
             print("[+] Injected classes2.dex (InGameMenu UI & Bridge)")
