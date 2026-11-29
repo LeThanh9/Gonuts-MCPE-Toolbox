@@ -1,25 +1,40 @@
-name: Official 64-bit ARM64 Minecraft Toolbox Builder
+name: Official 64-bit In-Game Toolbox APK Builder
 
 on:
   push:
     paths:
       - '.github/workflows/sign-apk.yml'
+      - 'java/**'
+      - 'jni/**'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-arm64:
-    name: Build Native 64-bit arm64-v8a Toolbox APK
+  build-ingame-toolbox:
+    name: Build In-Game Injected Toolbox 64-bit APK
     runs-on: ubuntu-latest
 
     steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
         java-version: '17'
         distribution: 'temurin'
+
+    - name: Install System Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y patchelf zip unzip
+
+    - name: Download baksmali and smali tools
+      run: |
+        curl -sL "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" -o baksmali.jar
+        curl -sL "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" -o smali.jar
 
     - name: Download 64-bit arm64-v8a Base Minecraft APK
       run: |
@@ -30,57 +45,137 @@ jobs:
     - name: Download Prestige & Gooba Modules
       run: |
         curl -sL "https://github.com/LeThanh9/Gonuts-MCPE-Toolbox/releases/download/v1.1.0/GoNuts-Bedrock-1.21-Patched-Modules.zip" -o modules.zip
-        unzip modules.zip -d modules/
+        unzip -q modules.zip -d modules/
         ls -la modules/
 
-    - name: Patch 64-bit APK (Inject classes7.dex and 64-bit libgonuts.so)
+    - name: Compile In-Game Menu into classes2.dex
+      run: |
+        BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+        PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | tail -n 1)
+        echo "Using Android Platform: $PLATFORM"
+        echo "Using Build Tools: $BUILD_TOOLS"
+
+        mkdir -p build_classes mod_dex
+        javac -cp "$PLATFORM/android.jar" -d build_classes java/net/gonuts/overlay/*.java
+        $BUILD_TOOLS/d8 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
+        mv ./mod_dex/classes.dex ./classes2.dex
+        ls -lh classes2.dex
+
+    - name: Extract & Smali-Hook MainActivity in classes.dex
+      run: |
+        unzip -p base_arm64.apk classes.dex > original_classes.dex
+        java -jar baksmali.jar d original_classes.dex -o smali_out
+
+        python3 - << 'EOF'
+        import os
+
+        target = None
+        for root, dirs, files in os.walk("smali_out"):
+            for f in files:
+                if f == "MainActivity.smali":
+                    target = os.path.join(root, f)
+                    break
+            if target:
+                break
+
+        if not target:
+            raise Exception("MainActivity.smali not found!")
+
+        with open(target, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        idx = content.find("onCreate(")
+        if idx == -1:
+            raise Exception("onCreate not found in MainActivity.smali!")
+
+        end_idx = content.find(".end method", idx)
+        sub = content[idx:end_idx]
+        ret_idx = sub.rfind("return-void")
+        if ret_idx == -1:
+            raise Exception("return-void not found in onCreate!")
+
+        hook = "    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n    return-void"
+        new_sub = sub[:ret_idx] + hook + sub[ret_idx + len("return-void"):]
+        content = content[:idx] + new_sub + content[end_idx:]
+
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(content)
+        print(f"[+] Successfully injected InGameMenu hook into {target}")
+        EOF
+
+        java -jar smali.jar a smali_out -o patched_classes.dex
+        ls -lh patched_classes.dex
+
+    - name: Patch Native libminecraftpe.so with patchelf
+      run: |
+        mkdir -p native_work
+        unzip -q base_arm64.apk "lib/arm64-v8a/libminecraftpe.so" -d native_work/
+        cp modules/libgonuts-arm64-v8a.so native_work/libgonuts.so
+        
+        echo "[*] Adding DT_NEEDED dependency to libminecraftpe.so..."
+        patchelf --add-needed libgonuts.so native_work/lib/arm64-v8a/libminecraftpe.so
+        patchelf --print-needed native_work/lib/arm64-v8a/libminecraftpe.so | grep libgonuts.so || true
+        echo "[+] Native patch complete."
+
+    - name: Assemble Patched 64-bit APK
       run: |
         python3 - << 'EOF'
         import zipfile
         import os
 
         base_apk = "base_arm64.apk"
-        patched_apk = "patched_arm64.apk"
-        dex_path = "modules/classes7.dex"
-        so_64_path = "modules/libgonuts-arm64-v8a.so"
+        output_apk = "repacked_arm64.apk"
 
-        print(f"[*] Patching {base_apk} into {patched_apk}...")
-        with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(patched_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
+        patched_classes_dex = "patched_classes.dex"
+        classes2_dex = "classes2.dex"
+        patched_so = "native_work/lib/arm64-v8a/libminecraftpe.so"
+        libgonuts_so = "native_work/libgonuts.so"
+
+        print(f"[*] Repacking {base_apk} -> {output_apk}...")
+        with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(output_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 if item.filename.startswith("META-INF/"):
                     continue
+                if item.filename == "classes.dex":
+                    continue
+                if item.filename == "lib/arm64-v8a/libminecraftpe.so":
+                    continue
+                
                 zout.writestr(item, zin.read(item.filename))
 
-            if os.path.exists(dex_path):
-                zout.write(dex_path, "classes7.dex")
-                print("[+] Injected classes7.dex")
+            zout.write(patched_classes_dex, "classes.dex")
+            print("[+] Injected patched classes.dex (with InGameMenu hook)")
 
-            if os.path.exists(so_64_path):
-                zout.write(so_64_path, "lib/arm64-v8a/libgonuts.so")
-                print("[+] Injected 64-bit lib/arm64-v8a/libgonuts.so")
+            zout.write(classes2_dex, "classes2.dex")
+            print("[+] Injected classes2.dex (InGameMenu UI & Bridge)")
 
-        print("[SUCCESS] Patched 64-bit APK ready.")
+            zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so")
+            print("[+] Injected patchelf-linked libminecraftpe.so")
+
+            zout.write(libgonuts_so, "lib/arm64-v8a/libgonuts.so")
+            print("[+] Injected libgonuts.so")
+
+        print("[SUCCESS] Assembled APK created.")
         EOF
-        ls -lh patched_arm64.apk
+        ls -lh repacked_arm64.apk
 
     - name: Zipalign and Sign with apksigner (v1, v2, v3)
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-        echo "Using Android Build Tools: $BUILD_TOOLS"
         
-        $BUILD_TOOLS/zipalign -p -f 4 patched_arm64.apk aligned_arm64.apk
+        $BUILD_TOOLS/zipalign -p -f 4 repacked_arm64.apk aligned_arm64.apk
         ls -lh aligned_arm64.apk
         
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
         
-        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk aligned_arm64.apk
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk aligned_arm64.apk
         
-        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk
+        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
 
-    - name: Upload Signed 64-bit APK to Release v1.3.0
+    - name: Upload In-Game Toolbox APK to Release v1.3.0
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v1.3.0
-        files: Minecraft_1.21_ARM64_Toolbox_Prestige_Working.apk
+        files: Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
