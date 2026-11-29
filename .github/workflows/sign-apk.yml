@@ -33,8 +33,8 @@ jobs:
 
     - name: Download baksmali and smali tools
       run: |
-        curl -sL "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" -o baksmali.jar
-        curl -sL "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" -o smali.jar
+        curl -sL "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" -o baksmali.jar
+        curl -sL "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" -o smali.jar
 
     - name: Download 64-bit arm64-v8a Base Minecraft APK
       run: |
