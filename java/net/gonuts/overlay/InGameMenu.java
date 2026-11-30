@@ -1,4 +1,4 @@
-package net.gonuts.overlay;
+﻿package net.gonuts.overlay;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -1086,7 +1086,7 @@ public class InGameMenu {
 
         // Custom Custom-Drawn Toggle Switch (44dp x 24dp capsule pill)
         final NeonSwitch neonSwitch = new NeonSwitch(context);
-        neonSwitch.setChecked(initial);
+        neonSwitch.setCheckedProgrammatic(initial);
         neonSwitch.setOnCheckedChangeListener(new NeonSwitch.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(NeonSwitch view, boolean isChecked) {
@@ -1380,17 +1380,23 @@ public class InGameMenu {
             glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glowPaint.setStyle(Paint.Style.FILL);
 
-            setClickable(true);
-            setOnClickListener(new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    toggle();
-                }
-            });
+            // Prevent double-click race condition with parent row
+            setClickable(false);
+            setFocusable(false);
         }
 
         public void setChecked(boolean checked) {
             setChecked(checked, false);
+        }
+
+        private boolean isBroadcasting = false;
+
+        public void setCheckedProgrammatic(boolean checked) {
+            if (this.isChecked == checked) return;
+            this.isChecked = checked;
+            if (animator != null && animator.isRunning()) animator.cancel();
+            thumbProgress = checked ? 1.0f : 0.0f;
+            invalidate();
         }
 
         public void setChecked(boolean checked, boolean animate) {
@@ -1415,8 +1421,13 @@ public class InGameMenu {
                 invalidate();
             }
 
-            if (listener != null) {
-                listener.onCheckedChanged(this, this.isChecked);
+            if (listener != null && !isBroadcasting) {
+                isBroadcasting = true;
+                try {
+                    listener.onCheckedChanged(this, this.isChecked);
+                } finally {
+                    isBroadcasting = false;
+                }
             }
         }
 
@@ -1594,3 +1605,5 @@ public class InGameMenu {
         }
     }
 }
+
+
