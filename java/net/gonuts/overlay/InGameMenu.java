@@ -1,4 +1,4 @@
-﻿package net.gonuts.overlay;
+package net.gonuts.overlay;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
