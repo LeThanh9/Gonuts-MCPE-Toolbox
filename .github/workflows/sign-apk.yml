@@ -1,4 +1,4 @@
-name: Official 64-bit In-Game Toolbox APK Builder
+﻿name: Official 64-bit In-Game Toolbox APK Builder
 
 on:
   push:
@@ -48,12 +48,27 @@ jobs:
         unzip -q modules.zip -d modules/
         ls -la modules/
 
-    # FIX: Disassemble FIRST so we know which DEX has MainActivity
-    - name: Extract & Disassemble Base DEX files
+    # FIX 3: Compile In-Game Menu into Smali BEFORE patching base APK
+    - name: Compile In-Game Menu into Smali
+      run: |
+        BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+        PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | tail -n 1)
+        echo "Using Android Platform: $PLATFORM"
+        echo "Using Build Tools: $BUILD_TOOLS"
+
+        mkdir -p build_classes mod_dex smali_mod
+        javac -cp "$PLATFORM/android.jar" -d build_classes java/net/gonuts/overlay/*.java
+        $BUILD_TOOLS/d8 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
+        
+        java -jar baksmali.jar d ./mod_dex/classes.dex -o smali_mod
+        echo "[+] Compiled and disassembled mod smali classes:"
+        ls -la smali_mod/net/gonuts/overlay/
+
+    # FIX 1 & 2: Disassemble base DEX, Smali hook after invoke-super, and merge mod smali directly into same DEX
+    - name: Locate MainActivity, Inject Hook, and Merge Mod Smali
       run: |
         mkdir -p dex_extract
         unzip -q base_arm64.apk "classes*.dex" -d dex_extract/
-        echo "[*] DEX files in base APK:"
         ls -lh dex_extract/
 
         for f in dex_extract/classes*.dex; do
@@ -62,88 +77,39 @@ jobs:
           java -jar baksmali.jar d "$f" -o "smali_${bname}"
         done
 
-    # FIX: Compile Java -> smali, then merge INTO the DEX that has MainActivity
-    # This eliminates the classes6.dex MultiDex problem entirely
-    - name: Compile & Merge GoNuts smali into MainActivity DEX
-      run: |
-        BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-        PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | tail -n 1)
-        echo "Using Android Platform: $PLATFORM"
-        echo "Using Build Tools: $BUILD_TOOLS"
-
-        # Compile Java -> .class -> .dex -> baksmali -> smali
-        mkdir -p build_classes mod_dex smali_mod
-        javac -cp "$PLATFORM/android.jar" -d build_classes java/net/gonuts/overlay/*.java
-        $BUILD_TOOLS/d8 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
-        java -jar baksmali.jar d ./mod_dex/classes.dex -o smali_mod/
-
         python3 - << 'EOF'
-        import os, shutil
+        import os, sys, shutil
 
-        # Find which smali dir has MainActivity
         target_file = None
-        target_dex = None
+        target_smali_dir = None
+        target_dex_name = None
 
         for root, dirs, files in os.walk("."):
-            if "smali_classes" in root and "smali_mod" not in root:
+            if "smali_classes" in root:
                 for f in files:
                     if f == "MainActivity.smali":
                         target_file = os.path.join(root, f)
                         parts = root.split(os.sep)
                         for p in parts:
                             if p.startswith("smali_classes"):
-                                target_dex = p.replace("smali_", "") + ".dex"
+                                target_smali_dir = p
+                                target_dex_name = p.replace("smali_", "") + ".dex"
                                 break
                         break
             if target_file:
                 break
 
-        if not target_file:
-            raise Exception("MainActivity.smali not found in any disassembled DEX!")
+        if not target_file or not target_smali_dir:
+            raise Exception("MainActivity.smali not found in any DEX directory!")
 
         print(f"[+] Found MainActivity at: {target_file}")
-        print(f"[+] Target DEX: {target_dex}")
+        print(f"[+] Target Smali Directory: {target_smali_dir}")
+        print(f"[+] Target DEX: {target_dex_name}")
 
-        with open("patched_dex_name.txt", "w") as pf:
-            pf.write(target_dex)
+        with open("target_dex.txt", "w") as tf:
+            tf.write(target_dex_name)
 
-        # FIX: Merge GoNuts smali INTO the same smali dir as MainActivity
-        smali_dir = "smali_" + target_dex.replace(".dex", "")
-        src = "smali_mod/net"
-        dst = os.path.join(smali_dir, "net")
-        if os.path.exists(dst):
-            shutil.rmtree(dst)
-        shutil.copytree(src, dst)
-        print(f"[+] Merged GoNuts smali into {smali_dir}/net/")
-
-        EOF
-
-    # FIX: Insert hook AFTER invoke-super (not before return-void)
-    - name: Smali-Hook MainActivity onCreate
-      run: |
-        python3 - << 'EOF'
-        import os
-
-        with open("patched_dex_name.txt", "r") as pf:
-            target_dex = pf.read().strip()
-
-        smali_dir = "smali_" + target_dex.replace(".dex", "")
-
-        # Find MainActivity.smali in the merged smali dir
-        target_file = None
-        for root, dirs, files in os.walk(smali_dir):
-            for f in files:
-                if f == "MainActivity.smali":
-                    target_file = os.path.join(root, f)
-                    break
-            if target_file:
-                break
-
-        if not target_file:
-            raise Exception(f"MainActivity.smali not found in {smali_dir}")
-
-        print(f"[+] Patching: {target_file}")
-
+        # FIX 1: Smali hook logic - insert hook right after invoke-super in onCreate
         with open(target_file, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
@@ -152,38 +118,51 @@ jobs:
         hook_inserted = False
 
         for line in lines:
-            if ".method" in line and "onCreate(" in line and "public" in line:
+            if ".method" in line and "onCreate(" in line:
                 in_on_create = True
-
             new_lines.append(line)
 
-            # FIX: Insert hook RIGHT AFTER invoke-super in onCreate
-            # invoke-super is always present and comes before any return-void
-            if in_on_create and not hook_inserted and "invoke-super" in line:
-                new_lines.append("\n")
-                new_lines.append("    # GoNuts Toolbox hook\n")
-                new_lines.append("    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n")
-                new_lines.append("\n")
+            if in_on_create and not hook_inserted and "invoke-super" in line and "onCreate(" in line:
+                new_lines.append("\n    # GoNuts Toolbox In-Game Hook\n")
+                new_lines.append("    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n\n")
                 hook_inserted = True
-                print("[+] Hook inserted after invoke-super in onCreate")
+            elif in_on_create and not hook_inserted and "return-void" in line:
+                new_lines.pop()
+                new_lines.append("\n    # GoNuts Toolbox In-Game Hook\n")
+                new_lines.append("    invoke-static {p0}, Lnet/gonuts/overlay/InGameMenu;->init(Landroid/app/Activity;)V\n")
+                new_lines.append("    return-void\n")
+                hook_inserted = True
 
             if in_on_create and ".end method" in line:
                 in_on_create = False
 
         if not hook_inserted:
-            raise Exception(f"Could not find invoke-super in onCreate of {target_file}")
+            raise Exception(f"Failed to insert InGameMenu hook into {target_file}")
 
         with open(target_file, "w", encoding="utf-8") as f:
             f.writelines(new_lines)
 
-        print("[+] MainActivity.smali patched successfully!")
+        print("[+] Hook successfully verified and written into MainActivity.smali!")
+
+        # FIX 2: Merge mod smali directly into target DEX without wiping existing classes
+        src_mod_dir = os.path.join("smali_mod", "net", "gonuts", "overlay")
+        dst_mod_dir = os.path.join(target_smali_dir, "net", "gonuts", "overlay")
+        os.makedirs(dst_mod_dir, exist_ok=True)
+
+        merged_count = 0
+        for item in os.listdir(src_mod_dir):
+            s = os.path.join(src_mod_dir, item)
+            d = os.path.join(dst_mod_dir, item)
+            if os.path.isfile(s):
+                shutil.copy2(s, d)
+                merged_count += 1
+
+        print(f"[+] Successfully merged {merged_count} mod smali classes directly into {dst_mod_dir}!")
         EOF
 
-    - name: Reassemble Patched DEX
-      run: |
-        TARGET_DEX=$(cat patched_dex_name.txt)
+        TARGET_DEX=$(cat target_dex.txt)
         SMALI_DIR="smali_${TARGET_DEX%.*}"
-        echo "[*] Reassembling $SMALI_DIR -> patched_${TARGET_DEX}..."
+        echo "[*] Reassembling $SMALI_DIR into patched_${TARGET_DEX}..."
         java -jar smali.jar a "$SMALI_DIR" -o "patched_${TARGET_DEX}"
         ls -lh "patched_${TARGET_DEX}"
 
@@ -192,13 +171,12 @@ jobs:
         mkdir -p native_work
         unzip -q base_arm64.apk "lib/arm64-v8a/libminecraftpe.so" -d native_work/
         cp modules/libgonuts-arm64-v8a.so native_work/libgonuts.so
-
+        
         echo "[*] Adding DT_NEEDED dependency to libminecraftpe.so..."
         patchelf --add-needed libgonuts.so native_work/lib/arm64-v8a/libminecraftpe.so
         patchelf --print-needed native_work/lib/arm64-v8a/libminecraftpe.so | grep libgonuts.so || true
         echo "[+] Native patch complete."
 
-    # FIX: No more classes6.dex - GoNuts smali is merged into the main DEX
     - name: Assemble Patched 64-bit APK
       run: |
         python3 - << 'EOF'
@@ -207,38 +185,37 @@ jobs:
         base_apk = "base_arm64.apk"
         output_apk = "repacked_arm64.apk"
 
-        with open("patched_dex_name.txt", "r") as pf:
-            target_dex_name = pf.read().strip()
+        with open("target_dex.txt", "r") as tf:
+            target_dex_name = tf.read().strip()
 
         patched_dex_file = f"patched_{target_dex_name}"
         patched_so = "native_work/lib/arm64-v8a/libminecraftpe.so"
         libgonuts_so = "native_work/libgonuts.so"
 
-        print(f"[*] Repacking {base_apk} -> {output_apk}")
-        print(f"[*] Replacing {target_dex_name} with {patched_dex_file}")
+        print(f"[*] Repacking {base_apk} -> {output_apk}...")
+        print(f"[*] Replacing {target_dex_name} with merged {patched_dex_file}")
+
+        skip_entries = {
+            target_dex_name,
+            "lib/arm64-v8a/libminecraftpe.so",
+            "lib/arm64-v8a/libgonuts.so"
+        }
 
         with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(output_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
-                # Strip old signature
                 if item.filename.startswith("META-INF/"):
                     continue
-                # Replace patched DEX
-                if item.filename == target_dex_name:
+                if item.filename in skip_entries:
                     continue
-                # Replace patched libminecraftpe.so
-                if item.filename == "lib/arm64-v8a/libminecraftpe.so":
-                    continue
+                
                 zout.writestr(item, zin.read(item.filename))
 
-            # Inject patched DEX (contains GoNuts smali + hooked MainActivity)
             zout.write(patched_dex_file, target_dex_name)
-            print(f"[+] Injected patched {target_dex_name}")
+            print(f"[+] Injected merged {target_dex_name} (MainActivity + InGameMenu)")
 
-            # Inject patchelf-linked libminecraftpe.so
             zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so")
             print("[+] Injected patchelf-linked libminecraftpe.so")
 
-            # Inject libgonuts.so native engine
             zout.write(libgonuts_so, "lib/arm64-v8a/libgonuts.so")
             print("[+] Injected libgonuts.so")
 
@@ -249,31 +226,28 @@ jobs:
     - name: Zipalign and Sign with apksigner (v1, v2, v3)
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-
+        
         $BUILD_TOOLS/zipalign -p -f 4 repacked_arm64.apk aligned_arm64.apk
         ls -lh aligned_arm64.apk
-
+        
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
-        $BUILD_TOOLS/apksigner sign \
-          --ks debug.keystore \
-          --ks-pass pass:android \
-          --key-pass pass:android \
-          --v1-signing-enabled true \
-          --v2-signing-enabled true \
-          --v3-signing-enabled true \
-          --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk \
-          aligned_arm64.apk
-
+        
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk aligned_arm64.apk
+        
         $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
 
-    # FIX: Added update_release: true so it doesn't fail if tag v1.3.0 already exists
-    - name: Upload In-Game Toolbox APK to Release v1.3.0
-      uses: softprops/action-gh-release@v2
+    - name: Upload APK as Workflow Artifact
+      uses: actions/upload-artifact@v4
       with:
-        tag_name: v1.3.0
-        name: "GoNuts Toolbox v1.3.0 — ARM64 In-Game Build"
-        files: Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
-        update_release: true
+        name: Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn
+        path: Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
+        retention-days: 7
+
+    # FIX 4: Release tag update with --clobber
+    - name: Upload In-Game Toolbox APK to Release v1.3.0
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release view v1.3.0 || gh release create v1.3.0 --title "Minecraft 1.21.132 + Gooba & Prestige Toolbox All-in-One APK" --notes "Official In-Game Toolbox Build"
+        gh release upload v1.3.0 Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk --clobber
+        echo "[SUCCESS] Release asset uploaded via gh CLI."
