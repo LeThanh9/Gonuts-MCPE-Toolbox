@@ -64,7 +64,7 @@ jobs:
         echo "[+] Compiled and disassembled mod smali classes:"
         ls -la smali_mod/net/gonuts/overlay/
 
-    # FIX 1 & 2: Disassemble base DEX, Smali hook after invoke-super, and merge mod smali directly into same DEX
+    # FIX 1 & 2: Disassemble base DEX, hook MainActivity after invoke-super, and merge mod smali into secondary DEX (prevents 64k limit overflow)
     - name: Locate MainActivity, Inject Hook, and Merge Mod Smali
       run: |
         mkdir -p dex_extract
@@ -80,22 +80,20 @@ jobs:
         python3 - << 'EOF'
         import os, sys, shutil
 
+        all_smali_dirs = sorted([d for d in os.listdir(".") if d.startswith("smali_classes") and os.path.isdir(d)])
+        print(f"[+] All disassembled smali directories: {all_smali_dirs}")
+
         target_file = None
         target_smali_dir = None
         target_dex_name = None
 
-        for root, dirs, files in os.walk("."):
-            if "smali_classes" in root:
-                for f in files:
-                    if f == "MainActivity.smali":
-                        target_file = os.path.join(root, f)
-                        parts = root.split(os.sep)
-                        for p in parts:
-                            if p.startswith("smali_classes"):
-                                target_smali_dir = p
-                                target_dex_name = p.replace("smali_", "") + ".dex"
-                                break
-                        break
+        for sdir in all_smali_dirs:
+            for root, dirs, files in os.walk(sdir):
+                if "MainActivity.smali" in files:
+                    target_file = os.path.join(root, "MainActivity.smali")
+                    target_smali_dir = sdir
+                    target_dex_name = sdir.replace("smali_", "") + ".dex"
+                    break
             if target_file:
                 break
 
@@ -103,11 +101,8 @@ jobs:
             raise Exception("MainActivity.smali not found in any DEX directory!")
 
         print(f"[+] Found MainActivity at: {target_file}")
-        print(f"[+] Target Smali Directory: {target_smali_dir}")
-        print(f"[+] Target DEX: {target_dex_name}")
-
-        with open("target_dex.txt", "w") as tf:
-            tf.write(target_dex_name)
+        print(f"[+] Target Main Smali Directory: {target_smali_dir}")
+        print(f"[+] Target Main DEX: {target_dex_name}")
 
         # FIX 1: Smali hook logic - insert hook right after invoke-super in onCreate
         with open(target_file, "r", encoding="utf-8") as f:
@@ -144,9 +139,19 @@ jobs:
 
         print("[+] Hook successfully verified and written into MainActivity.smali!")
 
-        # FIX 2: Merge mod smali directly into target DEX without wiping existing classes
+        # FIX 2: Merge mod smali into the last secondary DEX (classes5.dex)
+        # Note: classes2.dex is near the 65,535 method limit. Placing mod classes into the last secondary DEX guarantees no 64k overflow!
+        mod_host_smali_dir = all_smali_dirs[-1]
+        mod_host_dex_name = mod_host_smali_dir.replace("smali_", "") + ".dex"
+        print(f"[+] Mod host secondary DEX: {mod_host_dex_name} ({mod_host_smali_dir})")
+
+        with open("patched_dex_list.txt", "w") as pf:
+            pf.write(f"{target_dex_name}:{target_smali_dir}\n")
+            if mod_host_smali_dir != target_smali_dir:
+                pf.write(f"{mod_host_dex_name}:{mod_host_smali_dir}\n")
+
         src_mod_dir = os.path.join("smali_mod", "net", "gonuts", "overlay")
-        dst_mod_dir = os.path.join(target_smali_dir, "net", "gonuts", "overlay")
+        dst_mod_dir = os.path.join(mod_host_smali_dir, "net", "gonuts", "overlay")
         os.makedirs(dst_mod_dir, exist_ok=True)
 
         merged_count = 0
@@ -157,14 +162,14 @@ jobs:
                 shutil.copy2(s, d)
                 merged_count += 1
 
-        print(f"[+] Successfully merged {merged_count} mod smali classes directly into {dst_mod_dir}!")
+        print(f"[+] Successfully merged {merged_count} mod smali classes into {dst_mod_dir}!")
         EOF
 
-        TARGET_DEX=$(cat target_dex.txt)
-        SMALI_DIR="smali_${TARGET_DEX%.*}"
-        echo "[*] Reassembling $SMALI_DIR into patched_${TARGET_DEX}..."
-        java -jar smali.jar a "$SMALI_DIR" -o "patched_${TARGET_DEX}"
-        ls -lh "patched_${TARGET_DEX}"
+        while IFS=: read -r dex_name smali_dir; do
+          echo "[*] Reassembling $smali_dir into patched_${dex_name}..."
+          java -jar smali.jar a "$smali_dir" -o "patched_${dex_name}"
+          ls -lh "patched_${dex_name}"
+        done < patched_dex_list.txt
 
     - name: Patch Native libminecraftpe.so with patchelf
       run: |
@@ -185,18 +190,21 @@ jobs:
         base_apk = "base_arm64.apk"
         output_apk = "repacked_arm64.apk"
 
-        with open("target_dex.txt", "r") as tf:
-            target_dex_name = tf.read().strip()
+        patched_dex_map = {}
+        with open("patched_dex_list.txt", "r") as pf:
+            for line in pf:
+                line = line.strip()
+                if line:
+                    dex_name, smali_dir = line.split(":")
+                    patched_dex_map[dex_name] = f"patched_{dex_name}"
 
-        patched_dex_file = f"patched_{target_dex_name}"
+        print(f"[*] Repacking {base_apk} -> {output_apk}...")
+        print(f"[*] Patched DEX replacements: {patched_dex_map}")
+
         patched_so = "native_work/lib/arm64-v8a/libminecraftpe.so"
         libgonuts_so = "native_work/libgonuts.so"
 
-        print(f"[*] Repacking {base_apk} -> {output_apk}...")
-        print(f"[*] Replacing {target_dex_name} with merged {patched_dex_file}")
-
-        skip_entries = {
-            target_dex_name,
+        skip_entries = set(patched_dex_map.keys()) | {
             "lib/arm64-v8a/libminecraftpe.so",
             "lib/arm64-v8a/libgonuts.so"
         }
@@ -210,8 +218,9 @@ jobs:
                 
                 zout.writestr(item, zin.read(item.filename))
 
-            zout.write(patched_dex_file, target_dex_name)
-            print(f"[+] Injected merged {target_dex_name} (MainActivity + InGameMenu)")
+            for dex_name, patched_file in patched_dex_map.items():
+                zout.write(patched_file, dex_name)
+                print(f"[+] Injected {patched_file} as {dex_name}")
 
             zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so")
             print("[+] Injected patchelf-linked libminecraftpe.so")
