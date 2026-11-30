@@ -213,6 +213,8 @@ jobs:
             for item in zin.infolist():
                 if item.filename.startswith("META-INF/"):
                     continue
+                if "Zone.Identifier" in item.filename:
+                    continue
                 if item.filename in skip_entries:
                     continue
                 
@@ -232,16 +234,22 @@ jobs:
         EOF
         ls -lh repacked_arm64.apk
 
-    - name: Zipalign and Sign with apksigner (v1, v2, v3)
+    - name: Zipalign and Sign with jarsigner and apksigner (v1, v2, v3)
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
         
-        $BUILD_TOOLS/zipalign -p -f 4 repacked_arm64.apk aligned_arm64.apk
-        ls -lh aligned_arm64.apk
-        
         keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-        
-        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk aligned_arm64.apk
+
+        # Step 1: Sign with jarsigner to guarantee v1 JAR Signature for MIUI/HyperOS PackageInstaller
+        jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 -keystore debug.keystore -storepass android -keypass android repacked_arm64.apk androiddebugkey
+
+        # Step 2: 4-byte Zipalign
+        $BUILD_TOOLS/zipalign -p -f 4 repacked_arm64.apk aligned_arm64.apk
+        $BUILD_TOOLS/zipalign -c 4 aligned_arm64.apk && echo "[+] Zipalign verified OK!"
+        ls -lh aligned_arm64.apk
+
+        # Step 3: Sign with apksigner (forcing v1 + v2 + v3 with --min-sdk-version 21)
+        $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk aligned_arm64.apk
         
         $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
 
