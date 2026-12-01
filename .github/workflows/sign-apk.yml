@@ -48,7 +48,6 @@ jobs:
         unzip -q modules.zip -d modules/
         ls -la modules/
 
-    # FIX 3: Compile In-Game Menu into Smali BEFORE patching base APK
     - name: Compile In-Game Menu into Smali
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
@@ -58,13 +57,12 @@ jobs:
 
         mkdir -p build_classes mod_dex smali_mod
         javac -cp "$PLATFORM/android.jar" -d build_classes java/net/gonuts/overlay/*.java
-        $BUILD_TOOLS/d8 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
+        $BUILD_TOOLS/d8 --min-api 26 build_classes/net/gonuts/overlay/*.class --output ./mod_dex/
         
         java -jar baksmali.jar d ./mod_dex/classes.dex -o smali_mod
         echo "[+] Compiled and disassembled mod smali classes:"
         ls -la smali_mod/net/gonuts/overlay/
 
-    # FIX 1 & 2: Disassemble base DEX, hook MainActivity after invoke-super, and merge mod smali into secondary DEX (prevents 64k limit overflow)
     - name: Locate MainActivity, Inject Hook, and Merge Mod Smali
       run: |
         mkdir -p dex_extract
@@ -104,9 +102,10 @@ jobs:
         print(f"[+] Target Main Smali Directory: {target_smali_dir}")
         print(f"[+] Target Main DEX: {target_dex_name}")
 
-        # FIX 1: Smali hook logic - insert hook right after invoke-super in onCreate
         with open(target_file, "r", encoding="utf-8") as f:
             lines = f.readlines()
+
+        print("[*] MainActivity header:", "".join(lines[:5]).strip())
 
         new_lines = []
         in_on_create = False
@@ -139,8 +138,6 @@ jobs:
 
         print("[+] Hook successfully verified and written into MainActivity.smali!")
 
-        # FIX 2: Merge mod smali into the last secondary DEX (classes5.dex)
-        # Note: classes2.dex is near the 65,535 method limit. Placing mod classes into the last secondary DEX guarantees no 64k overflow!
         mod_host_smali_dir = all_smali_dirs[-1]
         mod_host_dex_name = mod_host_smali_dir.replace("smali_", "") + ".dex"
         print(f"[+] Mod host secondary DEX: {mod_host_dex_name} ({mod_host_smali_dir})")
@@ -167,7 +164,7 @@ jobs:
 
         while IFS=: read -r dex_name smali_dir; do
           echo "[*] Reassembling $smali_dir into patched_${dex_name}..."
-          java -jar smali.jar a "$smali_dir" -o "patched_${dex_name}"
+          java -jar smali.jar a -a 26 "$smali_dir" -o "patched_${dex_name}"
           ls -lh "patched_${dex_name}"
         done < patched_dex_list.txt
 
@@ -209,49 +206,58 @@ jobs:
             "lib/arm64-v8a/libgonuts.so"
         }
 
+        sig_exts = (".SF", ".RSA", ".DSA", ".EC")
+
         with zipfile.ZipFile(base_apk, 'r') as zin, zipfile.ZipFile(output_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
-                if item.filename.startswith("META-INF/"):
+                fname = item.filename
+                # Strip only old signature artifacts; preserve META-INF/services & androidx metadata
+                if fname == "META-INF/MANIFEST.MF" or (fname.startswith("META-INF/") and fname.upper().endswith(sig_exts)):
                     continue
-                if "Zone.Identifier" in item.filename:
+                if "Zone.Identifier" in fname or ":" in fname:
                     continue
-                if item.filename in skip_entries:
+                if fname in skip_entries:
                     continue
-                
-                zout.writestr(item, zin.read(item.filename))
+
+                # Preserve compression type cleanly without stale zipalign extra/flag offsets
+                zinfo = zipfile.ZipInfo(fname, date_time=item.date_time)
+                zinfo.compress_type = item.compress_type
+                zout.writestr(zinfo, zin.read(fname))
 
             for dex_name, patched_file in patched_dex_map.items():
-                zout.write(patched_file, dex_name)
+                zout.write(patched_file, dex_name, compress_type=zipfile.ZIP_DEFLATED)
                 print(f"[+] Injected {patched_file} as {dex_name}")
 
-            zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so")
+            zout.write(patched_so, "lib/arm64-v8a/libminecraftpe.so", compress_type=zipfile.ZIP_DEFLATED)
             print("[+] Injected patchelf-linked libminecraftpe.so")
 
-            zout.write(libgonuts_so, "lib/arm64-v8a/libgonuts.so")
+            zout.write(libgonuts_so, "lib/arm64-v8a/libgonuts.so", compress_type=zipfile.ZIP_DEFLATED)
             print("[+] Injected libgonuts.so")
 
         print("[SUCCESS] Assembled APK created.")
         EOF
         ls -lh repacked_arm64.apk
 
-    - name: Zipalign and Sign with jarsigner and apksigner (v1, v2, v3)
+    - name: Zipalign, Sign (v1/v2/v3), and Run Full Android Package Diagnostics
       run: |
         BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
         
-        keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
-        # Step 1: Sign with jarsigner to guarantee v1 JAR Signature for MIUI/HyperOS PackageInstaller
-        jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 -keystore debug.keystore -storepass android -keypass android repacked_arm64.apk androiddebugkey
-
-        # Step 2: 4-byte Zipalign
         $BUILD_TOOLS/zipalign -p -f 4 repacked_arm64.apk aligned_arm64.apk
-        $BUILD_TOOLS/zipalign -c 4 aligned_arm64.apk && echo "[+] Zipalign verified OK!"
+        $BUILD_TOOLS/zipalign -c -v 4 aligned_arm64.apk > /dev/null && echo "[+] Zipalign 4-byte alignment verified OK!"
         ls -lh aligned_arm64.apk
 
-        # Step 3: Sign with apksigner (forcing v1 + v2 + v3 with --min-sdk-version 21)
+        keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
         $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk aligned_arm64.apk
         
-        $BUILD_TOOLS/apksigner verify --verbose Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
+        echo "=== apksigner verify (min-sdk 21 -> checks v1, v2, v3) ==="
+        $BUILD_TOOLS/apksigner verify --verbose --min-sdk-version 21 Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
+
+        echo "=== unzip integrity check ==="
+        unzip -tq Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
+
+        echo "=== aapt2 dump badging (validates AndroidManifest + resources.arsc) ==="
+        $BUILD_TOOLS/aapt2 dump badging Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk | head -n 40
 
     - name: Upload APK as Workflow Artifact
       uses: actions/upload-artifact@v4
@@ -260,7 +266,6 @@ jobs:
         path: Minecraft_1.21_ARM64_InGame_Toolbox_BuiltIn.apk
         retention-days: 7
 
-    # FIX 4: Release tag update with --clobber
     - name: Upload In-Game Toolbox APK to Release v1.3.0
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
